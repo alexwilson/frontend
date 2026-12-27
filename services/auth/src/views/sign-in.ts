@@ -3,6 +3,7 @@
 import { page } from './layout'
 import { esc } from './components'
 import { PASSKEY_API_JS } from './passkeys'
+import { ENROLMENT_LINK_TTL_SECONDS } from '../enrolment'
 
 export interface RenderSignInPageOpts {
   /** Already validated by safeCallbackURL. */
@@ -73,7 +74,7 @@ const SIGN_IN_JS = `<script>
     // The answer is the same for every email, so the page cannot tell
     // whether a link was sent.
     status.textContent = res && res.ok
-      ? 'If that address can enrol, a link is on its way. It works once and expires in 5 minutes.'
+      ? 'If that address can enrol, a link is on its way. It works once and expires in ${ENROLMENT_LINK_TTL_SECONDS / 60} minutes.'
       : res && res.status === 429 ? 'Too many requests. Try again in a minute.' : 'Something went wrong. Try again.'
     status.hidden = false
   })
