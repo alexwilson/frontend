@@ -16,6 +16,7 @@ import * as accounts from './domain/accounts'
 import * as allowlist from './domain/allowlist'
 import { renderManagePage } from './views/manage'
 import { applyHtmlSecurityHeaders } from './views/headers'
+import { redirectToSignIn, safeCallbackURL } from './sign-in'
 
 type Ctx = Context<{ Bindings: Env }>
 
@@ -37,7 +38,7 @@ interface AdminGate {
 
 async function requireAdmin(c: Ctx, auth: Auth): Promise<AdminGate | Response> {
   const fullSession = await auth.api.getSession({ headers: c.req.raw.headers })
-  if (!fullSession?.user) return c.redirect('/auth/manage/sign-in', 302)
+  if (!fullSession?.user) return redirectToSignIn(c, '/auth/manage')
   if (fullSession.user.role !== 'admin') return c.text('Forbidden — admin role required', 403)
   return {
     user: fullSession.user as AdminUser,
@@ -45,10 +46,13 @@ async function requireAdmin(c: Ctx, auth: Auth): Promise<AdminGate | Response> {
   }
 }
 
+// GitHub sign-in, kept as a fallback until ADR 0014 phase 3 removes it.
 export async function handleManageSignIn(c: Ctx, auth: Auth): Promise<Response> {
+  const requested = c.req.query('callbackURL')
+  const callbackURL = requested ? safeCallbackURL(c.env, requested) : '/auth/manage'
   try {
     const apiResponse = (await auth.api.signInSocial({
-      body: { provider: 'github', callbackURL: '/auth/manage' },
+      body: { provider: 'github', callbackURL },
       headers: c.req.raw.headers,
       asResponse: true,
     } as Parameters<typeof auth.api.signInSocial>[0])) as unknown as Response

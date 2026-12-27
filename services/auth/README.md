@@ -253,6 +253,17 @@ cp .dev.vars.dist .dev.vars  # fill in the same values
 pnpm dev
 ```
 
+To use the worker fully locally (passkeys work on `localhost`), run it as
+its own origin:
+
+```sh
+pnpm dev --local-upstream localhost:8787 \
+  --var BASE_URL:http://localhost:8787 --var TRUSTED_ORIGINS:http://localhost:8787
+```
+
+Without `--local-upstream`, wrangler rewrites the browser's `Origin` header
+to the route host and better-auth rejects every POST as "Invalid origin".
+
 ### GitHub App configuration
 
 Both Apps share the same callback shape:
