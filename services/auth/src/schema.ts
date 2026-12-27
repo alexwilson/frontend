@@ -53,6 +53,9 @@ export const session = sqliteTable('session', {
   asn: integer('asn'),
   asOrganization: text('as_organization'),
   timezone: text('timezone'),
+  // How the session was created: 'passkey' | 'github'. Set by the session
+  // create hook in auth.ts. Null means an unknown path. See ADR 0014.
+  authMethod: text('auth_method'),
 }, (t) => ({
   userIdIdx: index('session_user_id_idx').on(t.userId),
 }))
@@ -107,6 +110,25 @@ export const verification = sqliteTable('verification', {
   identifierIdx: index('verification_identifier_idx').on(t.identifier),
 }))
 
+// Passkey credentials. Schema declared by @better-auth/passkey; mirrored in
+// Drizzle for migration generation.
+export const passkey = sqliteTable('passkey', {
+  id: text('id').primaryKey(),
+  name: text('name'),
+  publicKey: text('public_key').notNull(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  credentialID: text('credential_id').notNull(),
+  counter: integer('counter').notNull(),
+  deviceType: text('device_type').notNull(),
+  backedUp: integer('backed_up', { mode: 'boolean' }).notNull(),
+  transports: text('transports'),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }),
+  aaguid: text('aaguid'),
+}, (t) => ({
+  userIdIdx: index('passkey_user_id_idx').on(t.userId),
+  credentialIdIdx: index('passkey_credential_id_idx').on(t.credentialID),
+}))
+
 // ─── Our extension ──────────────────────────────────────────────────────────
 // TS export `allowedEmail`, SQL table `allowed_email`. `created_at` here is
 // inserted by us (we control both ends), so we keep it as text/ISO string
@@ -123,5 +145,6 @@ export const schema = {
   account,
   verification,
   jwks,
+  passkey,
   allowedEmail,
 }
