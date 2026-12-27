@@ -78,3 +78,5 @@ design, promote it to an ADR here.
 | [0011](./0011-email-allowlist-nfkc.md) | Email allowlist with NFKC + mixed-script rejection | Accepted |
 | [0012](./0012-domain-layer.md) | Domain layer for all DB access | Accepted |
 | [0013](./0013-issuer-check-in-the-worker.md) | RFC 9207 issuer check in the worker | Proposed |
+| [0014](./0014-passkey-only-sign-in.md) | Passkeys as the only sign-in method | Proposed |
+| [0015](./0015-github-user-tokens-with-offline-access.md) | Keep GitHub user tokens; encrypt and expire the refresh token | Proposed |
