@@ -7,6 +7,8 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { makeTestDb } from './test-db'
 import { allowedEmail, user } from '../schema'
+import * as accounts from '../domain/accounts'
+import { appByProviderId } from '../apps/registry'
 
 const t = makeTestDb()
 vi.mock('drizzle-orm/d1', () => ({ drizzle: () => t.db }))
@@ -26,18 +28,34 @@ const env = {
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
 
-function stubGitHub(input: RequestInfo | URL): Promise<Response> {
+// GitHub App user tokens: 8 hours, with a single-use refresh token.
+const appTokens = (n: number) => ({
+  access_token: `ghu_${n}`,
+  expires_in: 28800,
+  refresh_token: `ghr_${n}`,
+  refresh_token_expires_in: 15897600,
+  token_type: 'bearer',
+  scope: '',
+})
+const tokenRequests: URLSearchParams[] = []
+
+async function stubGitHub(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input instanceof Request ? input.url : input)
   if (url.includes('/login/oauth/access_token')) {
-    return Promise.resolve(json({ access_token: 'gho_test', token_type: 'bearer', scope: 'user:email' }))
+    const body = new URLSearchParams(input instanceof Request ? await input.text() : String(init?.body ?? ''))
+    tokenRequests.push(body)
+    if (body.get('grant_type') === 'refresh_token') return json(appTokens(2))
+    if (body.get('code') === 'c2') return json(appTokens(1))
+    return json({ access_token: 'gho_test', token_type: 'bearer', scope: 'user:email' })
   }
+  if (url.includes('api.github.com/applications/')) return new Response(null, { status: 204 })
   if (url.includes('api.github.com/user/emails')) {
-    return Promise.resolve(json([{ email: EMAIL, primary: true, verified: true }]))
+    return json([{ email: EMAIL, primary: true, verified: true }])
   }
   if (url.includes('api.github.com/user')) {
-    return Promise.resolve(json({ id: 42, login: 'me', name: 'Me', email: EMAIL }))
+    return json({ id: 42, login: 'me', name: 'Me', email: EMAIL })
   }
-  return Promise.reject(new Error(`unexpected fetch: ${url}`))
+  throw new Error(`unexpected fetch: ${url}`)
 }
 
 describe('sign in, link the CMS provider, mint a token', () => {
@@ -110,5 +128,18 @@ describe('sign in, link the CMS provider, mint a token', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, unknown>
     expect(Object.values(body).some((v) => typeof v === 'string' && v.split('.').length === 3)).toBe(true)
+  })
+
+  it('refreshes without a redirect after the idle sweep clears the token', async () => {
+    const idle = await accounts.listIdle(t.db as never, Date.now() + 1000)
+    const row = idle.find((r) => r.providerId === 'github-cms')!
+    await accounts.clearByRowId(t.db as never, env as never, row, appByProviderId(row.providerId))
+
+    const res = await call('/auth/app/cms/token', {})
+    expect(res.status).toBe(200)
+    const { jwt } = (await res.json()) as { jwt: string }
+    const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    expect(payload.access_token).toBe('ghu_2')
+    expect(tokenRequests.at(-1)?.get('refresh_token')).toBe('ghr_1')
   })
 })

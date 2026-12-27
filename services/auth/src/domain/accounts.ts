@@ -23,6 +23,10 @@ import type { Db } from './db'
 // align (no surprising "showed Active but got revoked" race).
 export const IDLE_THRESHOLD_MS = 10 * 60 * 1000
 
+// better-auth refreshes only when the stored expiry has passed. A cleared
+// token must also look expired, or the next call asks the user to link again.
+const CLEARED_TOKEN = { accessToken: null, accessTokenExpiresAt: new Date(0), lastIssuedAt: null }
+
 export interface AccountInfo {
   hasRow: boolean
   hasToken: boolean
@@ -131,7 +135,7 @@ export async function revokeAndClear(db: Db, env: Env, app: AppPlugin, userId: s
   }
   await db
     .update(account)
-    .set({ accessToken: null, lastIssuedAt: null })
+    .set(CLEARED_TOKEN)
     .where(and(eq(account.userId, userId), eq(account.providerId, app.providerId)))
     .run()
 }
@@ -157,7 +161,7 @@ export async function clearByRowId(
   }
   await db
     .update(account)
-    .set({ accessToken: null, lastIssuedAt: null })
+    .set(CLEARED_TOKEN)
     .where(eq(account.id, row.id))
     .run()
 }
