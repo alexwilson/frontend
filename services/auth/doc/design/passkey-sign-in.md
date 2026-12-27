@@ -45,8 +45,9 @@ sign-in surface.
 1. An admin adds the email to the allowlist in `/auth/manage`.
 2. The user enters the email on `/auth/sign-in`. The worker sends a
    single-use link that expires in 5 minutes.
-3. The link creates a session marked `authMethod = 'magic-link'` and lands
-   on `/auth/passkeys`.
+3. The link opens a confirm page that names the email. The button there
+   creates a session marked `authMethod = 'magic-link'` and lands on
+   `/auth/passkeys`.
 4. The user registers a passkey. From then on the link endpoint sends
    nothing for that email.
 
@@ -72,7 +73,9 @@ refreshed silently.
 | `GET /auth/passkeys` | worker view | Needs a session. Lists, adds and removes the user's passkeys. |
 | `/auth/passkey/*` | passkey plugin | Register, authenticate, list, delete, rename. |
 | `POST /auth/sign-in/magic-link` | magic-link plugin | Always answers the same way. |
-| `GET /auth/magic-link/verify` | magic-link plugin | Single use. |
+| `GET /auth/enrol` | worker view | Confirm page. Shows the email; changes nothing. |
+| `POST /auth/enrol` | worker | Signs in. Same-origin only. Single use. |
+| `/auth/magic-link/verify` | blocked | 404. It would sign in on a GET. |
 | `POST /auth/sign-in/social` | blocked | 404 for every provider once GitHub sign-in is removed. |
 
 ### Passkey settings
@@ -107,8 +110,8 @@ refreshed silently.
 | `github` | yes until phase 3 | yes until phase 3 | yes |
 
 A `magic-link` session is refused by one middleware for every path
-outside `/auth/passkeys`, `/auth/passkey/*`, `/auth/sign-in`, the two
-magic-link endpoints, sign-out, `get-session`, the error page and the
+outside `/auth/passkeys`, `/auth/passkey/*`, `/auth/sign-in`, the link
+request and confirm endpoints, sign-out, `get-session`, the error page and the
 JWKS. This also covers the admin API and account linking.
 
 ### Email
@@ -117,8 +120,9 @@ JWKS. This also covers the admin API and account linking.
   `EMAIL`, and an `EMAIL_FROM` var.
 - `sendMagicLink` sends only when the email is on the allowlist and the
   user has zero passkeys. Tokens are stored hashed.
-- The worker builds the link itself. It always lands on `/auth/passkeys`,
-  whatever `callbackURL` the request carried.
+- The worker builds the link itself. It opens the confirm page and, after
+  the click, always lands on `/auth/passkeys`, whatever `callbackURL` the
+  request carried.
 - The sender is `auth@platform.alexwilson.tech`. The sending records live
   under that subdomain, so mail for the root domain is not affected.
 
@@ -164,7 +168,9 @@ Each phase deploys alone. Phases 1 and 2 can be reverted.
 
 Fixed in phase 2: a passkey sign-in ends the user's `magic-link`
 sessions; the passkey and magic-link endpoints do not answer CORS; admin
-recovery revokes sessions before it deletes passkeys.
+recovery revokes sessions before it deletes passkeys; the link opens a
+confirm page, so a mail scanner cannot use it up and one user cannot sign
+another person in with their own link.
 
 Left for phase 3:
 
@@ -172,6 +178,3 @@ Left for phase 3:
   because sessions made before migration `0005` are null. Phase 3 should
   allow `passkey` only, in the middleware and in the token broker's JWT #1
   check. Admin impersonation makes null sessions and will need a decision.
-- The enrolment link signs in on a GET. A confirm page that shows the
-  email and POSTs would stop mail scanners using up the link, and stop
-  one user sending their own link to another person.

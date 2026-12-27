@@ -6,6 +6,8 @@ import { handleAppToken, handleAppSignOut } from './app-token'
 import { handleManage, handleManageSignIn } from './manage'
 import { handlePasskeys } from './passkeys'
 import { handleSignIn, redirectToSignIn } from './sign-in'
+import { handleEnrol } from './enrolment'
+import { dbFor } from './domain/db'
 import { handleScheduled } from './cron'
 import { renderErrorPageFromCode } from './views/error'
 import { applyHtmlSecurityHeaders } from './views/headers'
@@ -58,7 +60,7 @@ app.use('/auth/*', async (c, next) => {
     path === '/auth/passkeys' ||
     path === '/auth/sign-in' ||
     path === '/auth/sign-in/magic-link' ||
-    path === '/auth/magic-link/verify' ||
+    path === '/auth/enrol' ||
     path.startsWith('/auth/passkey/') ||
     path.startsWith('/auth/admin/')
   ) {
@@ -75,7 +77,7 @@ function openToEnrolmentSession(path: string): boolean {
     path.startsWith('/auth/passkey/') ||
     path === '/auth/sign-in' ||
     path === '/auth/sign-in/magic-link' ||
-    path === '/auth/magic-link/verify' ||
+    path === '/auth/enrol' ||
     path === '/auth/sign-out' ||
     path === '/auth/get-session' ||
     path === '/auth/error' ||
@@ -138,6 +140,14 @@ app.get('/auth/passkeys', async (c) => {
   const auth = createAuth(c.env)
   return handlePasskeys(c, auth)
 })
+
+// Enrolment confirm page. The emailed link opens it; the plugin's own GET
+// endpoint would sign in without a click, so it is not reachable.
+app.on(['GET', 'POST'], '/auth/enrol', rateLimit, async (c) => {
+  const auth = createAuth(c.env)
+  return handleEnrol(c, auth, dbFor(c.env))
+})
+app.all('/auth/magic-link/verify', (c) => c.notFound())
 
 // Rate limited before better-auth: both work without a session. A link
 // request can send an email, and a sign-in challenge writes a row.
