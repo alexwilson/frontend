@@ -47,7 +47,7 @@ they do with each outcome:
 | `kind: 'token'`        | → handingOff | → handingOff        | → handingOff      |
 | `kind: 'link'`         | → idle       | navigate to GitHub  | navigate to GitHub|
 | throws RoleDeniedError | → error      | → error             | → error           |
-| throws other           | → idle       | fresh `signIn.social` | → error         |
+| throws other           | → idle       | go to `/auth/sign-in` | → error         |
 
 The asymmetry on `link` is the "no auto-login" rule: cross-origin navigation
 only happens after a user gesture (click or post-OAuth resume), never on bare
@@ -70,11 +70,11 @@ or gone reducer.
 
 ## SSO short-circuit
 
-`runRedirecting` probes before kicking off a fresh OAuth. If a session
+`runRedirecting` probes before sending the user to the auth worker's
+sign-in page (`/auth/sign-in`, where the passkey ceremony runs). If a session
 already exists (signed in on another tab, or via the Manage UI), we skip
-straight to handoff. Without this, every "Sign in" click would create a
-new session, because better-auth's `signInSocial` has no session-reuse
-semantics.
+straight to handoff. The sign-in page also redirects a signed-in user
+straight back, so the probe only saves a round trip.
 
 ## Caveats
 

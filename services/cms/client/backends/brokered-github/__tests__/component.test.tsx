@@ -159,23 +159,20 @@ describe('CmsLogin', () => {
     expect(social).not.toHaveBeenCalled()
   })
 
-  it('click triggers authClient.signIn.social when no existing session', async () => {
-    const social = vi.fn().mockResolvedValue({
-      data: { url: 'https://github.com/login/oauth/authorize?test=1' },
-      error: null,
-    })
-    const Component = makeCmsLogin('https://auth.test', stubAuthClient({
-      signIn: { social },
-    }))
+  it('click sends a signed-out user to the auth sign-in page', async () => {
+    const social = vi.fn()
+    const navigate = vi.fn()
+    const Component = makeCmsLogin('https://auth.test', stubAuthClient({ signIn: { social } }), navigate)
     render(<Component onLogin={vi.fn()} />)
 
     const btn = await screen.findByRole('button', { name: /^sign in$/i })
     fireEvent.click(btn)
 
-    await waitFor(() => expect(social).toHaveBeenCalledTimes(1))
-    const callArg = social.mock.calls[0][0]
-    expect(callArg.provider).toBe('github')
-    expect(callArg.callbackURL).toMatch(/#\/cms-pending-signin$/)
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1))
+    const target = new URL(navigate.mock.calls[0][0])
+    expect(target.origin + target.pathname).toBe('https://auth.test/auth/sign-in')
+    expect(target.searchParams.get('callbackURL')).toMatch(/#\/cms-pending-signin$/)
+    expect(social).not.toHaveBeenCalled()
   })
 
   it('click triggers linkSocial when session exists but CMS not yet linked', async () => {
@@ -200,9 +197,8 @@ describe('CmsLogin', () => {
   })
 
   it('button is disabled and shows progress label while redirecting', async () => {
-    // signIn.social hangs forever after bootstrap+click probe falls through.
-    const social = vi.fn(() => new Promise(() => {}))
-    const Component = makeCmsLogin('https://auth.test', stubAuthClient({ signIn: { social } }))
+    // The page is leaving for the auth sign-in page; the button stays busy.
+    const Component = makeCmsLogin('https://auth.test', stubAuthClient(), vi.fn())
     render(<Component onLogin={vi.fn()} />)
 
     const signInBtn = await screen.findByRole('button', { name: /^sign in$/i })

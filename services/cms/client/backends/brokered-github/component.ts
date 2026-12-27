@@ -3,7 +3,7 @@ import type { createAuthClient } from 'better-auth/client'
 import { AuthenticationPage } from 'decap-cms-ui-default'
 import { reducer, initialState, type Action } from './state'
 import { probeCmsToken, RoleDeniedError, type CmsTokenResult } from './client'
-import { pendingCallbackURL, startedFromPending } from './routes'
+import { pendingCallbackURL, signInPageURL, startedFromPending } from './routes'
 
 export type AuthClient = ReturnType<typeof createAuthClient<{
   baseURL: string
@@ -18,6 +18,7 @@ export type AuthComponentProps = {
 interface EffectCtx {
   authUrl: string
   authClient: AuthClient
+  navigate: (url: string) => void
   clearHash?: () => void
   onLogin: (credentials: Record<string, unknown>) => void
   dispatch: (action: Action) => void
@@ -94,23 +95,10 @@ function runResume(ctx: EffectCtx): Promise<void> {
 function runRedirecting(ctx: EffectCtx): Promise<void> {
   return probeAndAdvance(ctx, {
     onLink: (id) => followLink(id, ctx),
-    onOtherError: () => runFreshOAuth(ctx),
+    // No session: sign in on the auth worker's page. The URL is built from
+    // our own configured authUrl, so it needs no safeNavigate check.
+    onOtherError: () => ctx.navigate(signInPageURL(ctx.authUrl)),
   })
-}
-
-async function runFreshOAuth(ctx: EffectCtx): Promise<void> {
-  const { data, error: signInErr } = await ctx.authClient.signIn.social({
-    provider: 'github',
-    callbackURL: pendingCallbackURL(),
-  })
-  if (ctx.cancelled()) return
-  if (signInErr) {
-    ctx.dispatch({ type: 'fail', message: signInErr.message ?? 'Sign-in failed' })
-    return
-  }
-  if (!safeNavigate((data as { url?: unknown } | null)?.url)) {
-    ctx.dispatch({ type: 'fail', message: 'Sign-in returned an unexpected redirect target.' })
-  }
 }
 
 function runHandoff(token: CmsTokenResult, ctx: EffectCtx): void {
@@ -127,6 +115,7 @@ function runHandoff(token: CmsTokenResult, ctx: EffectCtx): void {
 export function makeCmsLogin(
   authUrl: string,
   authClient: AuthClient,
+  navigate: (url: string) => void = (url) => { window.location.href = url },
 ): React.ComponentType<AuthComponentProps> {
   return function CmsLogin({ onLogin, clearHash, error }: AuthComponentProps) {
     const [state, dispatch] = useReducer(
@@ -137,7 +126,7 @@ export function makeCmsLogin(
 
     useEffect(() => {
       let cancelled = false
-      const ctx: EffectCtx = { authUrl, authClient, clearHash, onLogin, dispatch, cancelled: () => cancelled }
+      const ctx: EffectCtx = { authUrl, authClient, navigate, clearHash, onLogin, dispatch, cancelled: () => cancelled }
       switch (state.kind) {
         case 'bootstrap':   void runBootstrap(ctx); break
         case 'probing':     void runResume(ctx); break
