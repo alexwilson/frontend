@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { admin, genericOAuth, jwt } from 'better-auth/plugins'
+import { passkey } from '@better-auth/passkey'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { drizzle } from 'drizzle-orm/d1'
 import type { Env } from './env'
@@ -8,6 +9,25 @@ import { APPS } from './apps/registry'
 import { schema } from './schema'
 import { dbFor } from './domain/db'
 import * as allowlist from './domain/allowlist'
+
+// How a session was created, from the better-auth endpoint that created it.
+// Anything else stays null. See ADR 0014.
+function authMethodFor(path: string | undefined): 'passkey' | 'github' | null {
+  if (path?.startsWith('/passkey/')) return 'passkey'
+  if (path?.startsWith('/callback/')) return 'github'
+  return null
+}
+
+// The plugin asks the browser for user verification but does not check the
+// result, so the check is ours.
+function requireUserVerified(userVerified: boolean | undefined): void {
+  if (!userVerified) {
+    throw new APIError('BAD_REQUEST', {
+      message: 'User verification is required',
+      code: 'USER_VERIFICATION_REQUIRED',
+    })
+  }
+}
 
 export function createAuth(env: Env) {
   const db = drizzle(env.AUTH_DB, { schema })
@@ -59,6 +79,7 @@ export function createAuth(env: Env) {
         asn: { type: 'number', required: false, input: false },
         asOrganization: { type: 'string', required: false, input: false },
         timezone: { type: 'string', required: false, input: false },
+        authMethod: { type: 'string', required: false, input: false },
       },
     },
 
@@ -133,12 +154,14 @@ export function createAuth(env: Env) {
           // Outside Cloudflare (tests, certain local dev configs) `cf` is
           // absent and the fields stay null — by design.
           before: async (sessionData, context) => {
-            const req = (context as { request?: Request } | undefined)?.request
-            const cf = req?.cf as IncomingRequestCfProperties | undefined
-            if (!cf) return { data: sessionData }
+            const ctx = context as { request?: Request; path?: string } | undefined
+            const authMethod = authMethodFor(ctx?.path)
+            const cf = ctx?.request?.cf as IncomingRequestCfProperties | undefined
+            if (!cf) return { data: { ...sessionData, authMethod } }
             return {
               data: {
                 ...sessionData,
+                authMethod,
                 country: cf.country ?? null,
                 region: cf.region ?? null,
                 city: cf.city ?? null,
@@ -194,6 +217,24 @@ export function createAuth(env: Env) {
         // /auth/jwks. With default rotation that grows unbounded over years.
         // Set a finite gracePeriod here, or implement a periodic prune of
         // the jwks table once we've added more apps and rotation is real.
+      }),
+
+      // Passkeys. The plugin falls back to the request's Origin header when
+      // `origin` is unset, so it is set here: ceremonies run only on pages
+      // this worker serves. See ADR 0014.
+      passkey({
+        rpID: new URL(env.BASE_URL).hostname,
+        rpName: new URL(env.BASE_URL).hostname,
+        origin: env.BASE_URL,
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        registration: {
+          afterVerification: async ({ verification }) =>
+            requireUserVerified(verification.registrationInfo?.userVerified),
+        },
+        authentication: {
+          afterVerification: async ({ verification }) =>
+            requireUserVerified(verification.authenticationInfo.userVerified),
+        },
       }),
 
       // To enable OIDC IdP mode (so external apps like Grafana, Gitea, etc.

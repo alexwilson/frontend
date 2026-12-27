@@ -18,6 +18,8 @@
   "type": "module",
   "license": "ISC",
   "dependencies": {
+    "@better-auth/passkey": "1.7.7",
+    "@better-auth/utils": "0.4.2",
     "@octokit/request": "10.0.13",
     "better-auth": "1.7.7",
     "drizzle-orm": "0.45.2",
