@@ -38,6 +38,8 @@ export interface RenderManagePageOpts {
   accountsByUser: Map<string, Map<string, AccountInfo>>
   /** Map<userId, SessionRow[]> — per-user active sessions for the expandable list. */
   sessionsByUser: Map<string, SessionRow[]>
+  /** Map<userId, number of passkeys>. Users with none are absent. */
+  passkeyCounts: Map<string, number>
   flash?: { kind: 'ok' | 'err'; text: string }
 }
 
@@ -51,6 +53,7 @@ export function renderManagePage(opts: RenderManagePageOpts): string {
         accounts: opts.accountsByUser.get(u.id),
         sessions: opts.sessionsByUser.get(u.id) ?? [],
         currentSessionId: opts.currentSessionId,
+        passkeyCount: opts.passkeyCounts.get(u.id) ?? 0,
       })).join('')}
     </section>
 
@@ -91,10 +94,11 @@ interface UserCardProps {
   accounts: Map<string, AccountInfo> | undefined
   sessions: SessionRow[]
   currentSessionId: string
+  passkeyCount: number
 }
 
 function userCard(p: UserCardProps): string {
-  const { user: u, apps, accounts, sessions, currentSessionId } = p
+  const { user: u, apps, accounts, sessions, currentSessionId, passkeyCount } = p
   const userApps = accounts ?? new Map<string, AccountInfo>()
   return `<article${u.banned ? ' style="opacity:.6"' : ''}>
     <header>
@@ -142,6 +146,14 @@ function userCard(p: UserCardProps): string {
               fields: { userId: u.id },
               button: Button('warn', 'Sign out all'),
               confirm: `Sign out ${u.email} from all ${sessions.length} device${sessions.length === 1 ? '' : 's'}? They'll need to sign in again everywhere.`,
+            })
+          : ''}
+        ${passkeyCount > 0
+          ? ActionForm({
+              action: 'delete-passkeys',
+              fields: { userId: u.id },
+              button: Button('warn', `Remove passkeys (${passkeyCount})`),
+              confirm: `Remove all passkeys of ${u.email} and sign them out? They can then enrol again by email.`,
             })
           : ''}
         ${u.banned

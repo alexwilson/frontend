@@ -106,12 +106,21 @@ refreshed silently.
 | `magic-link` | no | no | yes |
 | `github` | yes until phase 3 | yes until phase 3 | yes |
 
+A `magic-link` session is refused by one middleware for every path
+outside `/auth/passkeys`, `/auth/passkey/*`, `/auth/sign-in`, the two
+magic-link endpoints, sign-out, `get-session`, the error page and the
+JWKS. This also covers the admin API and account linking.
+
 ### Email
 
 - Cloudflare Email Service through a `[[send_email]]` binding named
   `EMAIL`, and an `EMAIL_FROM` var.
 - `sendMagicLink` sends only when the email is on the allowlist and the
   user has zero passkeys. Tokens are stored hashed.
+- The worker builds the link itself. It always lands on `/auth/passkeys`,
+  whatever `callbackURL` the request carried.
+- The sender is `auth@platform.alexwilson.tech`. The sending records live
+  under that subdomain, so mail for the root domain is not affected.
 
 ### GitHub tokens
 

@@ -14,6 +14,7 @@ import * as users from './domain/users'
 import * as sessionsDomain from './domain/sessions'
 import * as accounts from './domain/accounts'
 import * as allowlist from './domain/allowlist'
+import * as passkeys from './domain/passkeys'
 import { renderManagePage } from './views/manage'
 import { applyHtmlSecurityHeaders } from './views/headers'
 import { redirectToSignIn, safeCallbackURL } from './sign-in'
@@ -93,11 +94,12 @@ async function renderManage(
   if (gate instanceof Response) return gate
 
   const db = dbFor(c.env)
-  const [userList, allowedEmails, accountsByUser, sessionsByUser] = await Promise.all([
+  const [userList, allowedEmails, accountsByUser, sessionsByUser, passkeyCounts] = await Promise.all([
     users.list(db),
     allowlist.list(db),
     accounts.listAllByUser(db),
     sessionsDomain.listAllByUser(db),
+    passkeys.countAllByUser(db),
   ])
 
   const html = renderManagePage({
@@ -108,6 +110,7 @@ async function renderManage(
     apps: APPS,
     accountsByUser,
     sessionsByUser,
+    passkeyCounts,
     flash,
   })
 
@@ -169,7 +172,7 @@ async function handlePost(c: Ctx, auth: Auth): Promise<Response> {
   // Foot-gun guard for actions that would lock the admin out or remove
   // their own row. 'sign-out-everywhere' included because doing it to
   // yourself kicks you off the device you're currently using.
-  const destructive = ['ban', 'delete', 'sign-out-everywhere'].includes(action)
+  const destructive = ['ban', 'delete', 'sign-out-everywhere', 'delete-passkeys'].includes(action)
   if (destructive && userId === gate.user.id) {
     return renderManage(c, auth, { kind: 'err', text: "Can't apply that action to yourself" })
   }
@@ -216,6 +219,15 @@ async function handlePost(c: Ctx, auth: Auth): Promise<Response> {
         // Better-auth's admin plugin owns this — it deletes every session row
         // for the user and runs its own permission re-check. Equivalent to
         // a bulk domain DELETE but idiomatic + free admin gate.
+        await auth.api.revokeUserSessions({
+          body: { userId },
+          headers: c.req.raw.headers,
+        })
+        break
+      case 'delete-passkeys':
+        // Recovery for a lost device: with no passkeys the user can enrol
+        // again by email. Sessions go too, so the lost device is signed out.
+        await passkeys.deleteAllForUser(db, userId)
         await auth.api.revokeUserSessions({
           body: { userId },
           headers: c.req.raw.headers,

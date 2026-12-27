@@ -53,6 +53,7 @@ describe('GET /auth/sign-in', () => {
     const html = await res.text()
     expect(html).toContain('id="passkey-sign-in"')
     expect(html).toContain('data-callback="https://auth.test/auth/passkeys"')
+    expect(html).toContain('id="enrol-form"')
   })
 
   it('keeps a trusted callback and escapes it', async () => {

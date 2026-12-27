@@ -5,6 +5,9 @@ export interface Env {
   // Optional so local dev and the CLI runtime work without it configured.
   RATE_LIMITER?: { limit: (opts: { key: string }) => Promise<{ success: boolean }> }
 
+  // Cloudflare Email Service. Optional so local dev and tests work without it.
+  EMAIL?: SendEmail
+
   // Secrets — set via `wrangler secret put`
   BETTER_AUTH_SECRET: string
 
@@ -20,6 +23,8 @@ export interface Env {
   // Vars — set in wrangler.toml [vars]
   BASE_URL: string
   TRUSTED_ORIGINS: string
+  // Sender address for enrolment links. Must be on a domain set up for sending.
+  EMAIL_FROM?: string
 }
 
 const validated = new WeakSet<object>()

@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
-import { admin, genericOAuth, jwt } from 'better-auth/plugins'
+import { admin, genericOAuth, jwt, magicLink } from 'better-auth/plugins'
 import { passkey } from '@better-auth/passkey'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { drizzle } from 'drizzle-orm/d1'
@@ -9,11 +9,13 @@ import { APPS } from './apps/registry'
 import { schema } from './schema'
 import { dbFor } from './domain/db'
 import * as allowlist from './domain/allowlist'
+import { ENROLMENT_LINK_TTL_SECONDS, canEnrol, sendEnrolmentLink } from './enrolment'
 
 // How a session was created, from the better-auth endpoint that created it.
 // Anything else stays null. See ADR 0014.
-function authMethodFor(path: string | undefined): 'passkey' | 'github' | null {
+function authMethodFor(path: string | undefined): 'passkey' | 'magic-link' | 'github' | null {
   if (path?.startsWith('/passkey/')) return 'passkey'
+  if (path?.startsWith('/magic-link/')) return 'magic-link'
   if (path?.startsWith('/callback/')) return 'github'
   return null
 }
@@ -234,6 +236,20 @@ export function createAuth(env: Env) {
         authentication: {
           afterVerification: async ({ verification }) =>
             requireUserVerified(verification.authenticationInfo.userVerified),
+        },
+      }),
+
+      // Enrolment links. The endpoint answers the same way whether or not a
+      // link is sent, so errors are logged and not thrown. See ADR 0014.
+      magicLink({
+        storeToken: 'hashed',
+        expiresIn: ENROLMENT_LINK_TTL_SECONDS,
+        sendMagicLink: async ({ email, token }) => {
+          try {
+            if (await canEnrol(dbFor(env), email)) await sendEnrolmentLink(env, email, token)
+          } catch (e) {
+            console.error('[enrol] send failed:', e instanceof Error ? e.message : e)
+          }
         },
       }),
 

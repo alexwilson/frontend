@@ -12,6 +12,8 @@ export interface PasskeyRow {
 export interface RenderPasskeysPageOpts {
   email: string
   passkeys: PasskeyRow[]
+  /** The session came from an enrolment link and cannot be used elsewhere. */
+  enrolling?: boolean
 }
 
 export function renderPasskeysPage(opts: RenderPasskeysPageOpts): string {
@@ -35,6 +37,11 @@ export function renderPasskeysPage(opts: RenderPasskeysPageOpts): string {
         <input id="passkey-name" type="text" maxlength="64" placeholder="Name, e.g. MacBook" aria-label="Passkey name"/>
         <button type="button" id="passkey-add" style="white-space:nowrap">Add a passkey</button>
       </fieldset>
+      ${opts.enrolling && opts.passkeys.length
+        ? '<p><a href="/auth/sign-in" role="button">Sign in with your passkey</a></p>'
+        : opts.enrolling
+          ? '<p><small>Add a passkey, then <a href="/auth/sign-in">sign in</a> with it.</small></p>'
+          : ''}
     </section>
     ${PASSKEYS_JS}`
 

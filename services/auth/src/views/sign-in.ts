@@ -18,6 +18,18 @@ export function renderSignInPage(opts: RenderSignInPageOpts): string {
       <button type="button" id="passkey-sign-in" data-callback="${esc(opts.callbackURL)}">Sign in with a passkey</button>
       <p><small><a href="${esc(githubFallback)}">Use GitHub instead</a></small></p>
     </section>
+    <section>
+      <details>
+        <summary>No passkey yet?</summary>
+        <form id="enrol-form">
+          <fieldset role="group">
+            <input id="enrol-email" type="email" required autocomplete="email" placeholder="Email" aria-label="Email"/>
+            <button type="submit" class="secondary" style="white-space:nowrap">Email me a link</button>
+          </fieldset>
+        </form>
+        <p id="enrol-status" role="status" hidden></p>
+      </details>
+    </section>
     ${SIGN_IN_JS}`
 
   return page({ title: 'auth · sign in', headerTitle: 'auth · sign in', body })
@@ -47,6 +59,23 @@ const SIGN_IN_JS = `<script>
       fail(e)
       button.disabled = false
     }
+  })
+
+  var form = document.getElementById('enrol-form')
+  var status = document.getElementById('enrol-status')
+  form.addEventListener('submit', async function(event){
+    event.preventDefault()
+    var res = await fetch('/auth/sign-in/magic-link', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: document.getElementById('enrol-email').value })
+    }).catch(function(){ return null })
+    // The answer is the same for every email, so the page cannot tell
+    // whether a link was sent.
+    status.textContent = res && res.ok
+      ? 'If that address can enrol, a link is on its way. It works once and expires in 5 minutes.'
+      : res && res.status === 429 ? 'Too many requests. Try again in a minute.' : 'Something went wrong. Try again.'
+    status.hidden = false
   })
 })()
 </script>`

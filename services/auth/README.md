@@ -193,6 +193,7 @@ Each standard below has a corresponding ADR (or ADRs) in [`doc/arch/`](./doc/arc
 | Binding | Type | Purpose |
 |---|---|---|
 | `AUTH_DB` | D1 | better-auth tables: `user`, `session`, `account`, `verification`, `jwks`, and our `allowed_email` |
+| `EMAIL` | `send_email` | Cloudflare Email Service. Sends passkey enrolment links (see [ADR 0014](./doc/arch/0014-passkey-only-sign-in.md)). Without it, local dev logs the link. |
 
 ### Variables (wrangler.toml `[vars]`)
 
@@ -200,6 +201,7 @@ Each standard below has a corresponding ADR (or ADRs) in [`doc/arch/`](./doc/arc
 |---|---|
 | `BASE_URL` | Origin where the worker is reachable (e.g. `https://alexwilson.tech`). Determines the `__Secure-` cookie prefix (https → on, http → off). |
 | `TRUSTED_ORIGINS` | Comma-separated origins permitted to call `/auth/*` (CSRF + CORS) |
+| `EMAIL_FROM` | Sender address for enrolment links. Its domain must be set up for Cloudflare Email Sending. |
 
 Cookies are host-only — no `Domain` attribute is set. A takenover subdomain of `alexwilson.tech` cannot read or be sent these cookies. Cross-subdomain SPA fetches still attach the cookie because the cookie matches the request target host. See [ADR 0007](./doc/arch/0007-host-only-cookies.md).
 
