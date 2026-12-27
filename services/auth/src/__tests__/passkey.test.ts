@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { makeTestDb } from './test-db'
 import { SoftAuthenticator } from './soft-authenticator'
+import { makeTestClient } from './test-client'
 import { allowedEmail, passkey, session, user } from '../schema'
 
 const t = makeTestDb()
@@ -44,31 +45,9 @@ function stubGitHub(input: RequestInfo | URL): Promise<Response> {
 }
 
 describe('passkeys', () => {
-  const cookies = new Map<string, string>()
+  const { cookies, call } = makeTestClient(ORIGIN, (request) => app.fetch(request, env as never))
   const device = new SoftAuthenticator()
   let app: typeof import('../index').default
-
-  async function call(path: string, body?: unknown): Promise<Response> {
-    const headers = new Headers({ origin: ORIGIN })
-    if (cookies.size) headers.set('cookie', [...cookies].map(([k, v]) => `${k}=${v}`).join('; '))
-    if (body !== undefined) headers.set('content-type', 'application/json')
-    const res = await app.fetch(
-      new Request(`${ORIGIN}${path}`, {
-        method: body === undefined ? 'GET' : 'POST',
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      env as never,
-    )
-    for (const cookie of res.headers.getSetCookie()) {
-      const pair = cookie.split(';')[0]
-      const eqAt = pair.indexOf('=')
-      const value = pair.slice(eqAt + 1)
-      if (value) cookies.set(pair.slice(0, eqAt), value)
-      else cookies.delete(pair.slice(0, eqAt))
-    }
-    return res
-  }
 
   async function registerOptions() {
     const res = await call('/auth/passkey/generate-register-options')
