@@ -82,3 +82,17 @@ describe('pages that need a session', () => {
     expect(res.headers.get('location')).toBe('/auth/sign-in?callbackURL=%2Fauth%2Fpasskeys')
   })
 })
+
+describe('rate limit', () => {
+  const limited = { ...env, RATE_LIMITER: { limit: async () => ({ success: false }) } }
+  const send = (path: string, method: string) =>
+    app.fetch(new Request(`https://auth.test${path}`, { method, headers: { origin: 'https://auth.test' } }), limited as never)
+
+  it('covers the sign-in challenge, which needs no session and writes a row', async () => {
+    expect((await send('/auth/passkey/generate-authenticate-options', 'GET')).status).toBe(429)
+  })
+
+  it('covers link requests', async () => {
+    expect((await send('/auth/sign-in/magic-link', 'POST')).status).toBe(429)
+  })
+})

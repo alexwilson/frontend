@@ -139,8 +139,13 @@ app.get('/auth/passkeys', async (c) => {
   return handlePasskeys(c, auth)
 })
 
-// Each call can send an email, so it is rate limited before better-auth.
+// Rate limited before better-auth: both work without a session. A link
+// request can send an email, and a sign-in challenge writes a row.
 app.post('/auth/sign-in/magic-link', rateLimit, async (c) => {
+  const auth = createAuth(c.env)
+  return auth.handler(c.req.raw)
+})
+app.get('/auth/passkey/generate-authenticate-options', rateLimit, async (c) => {
   const auth = createAuth(c.env)
   return auth.handler(c.req.raw)
 })
