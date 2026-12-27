@@ -8,6 +8,14 @@ export function pendingCallbackURL(): string {
   return u.href
 }
 
+// The auth worker's own sign-in page. It returns to the pending URL, where
+// the resume probe takes over.
+export function signInPageURL(authUrl: string): string {
+  const u = new URL('/auth/sign-in', authUrl)
+  u.searchParams.set('callbackURL', pendingCallbackURL())
+  return u.href
+}
+
 export function startedFromPending(): boolean {
   return window.location.hash === `#${PENDING_HASH}`
 }
