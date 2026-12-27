@@ -61,6 +61,8 @@ module.exports = {
                             api: 'modern',
                             sassOptions: {
                                 importers: [new sass.NodePackageImporter()],
+                                // No byte-order mark: the CSS is used as a string.
+                                charset: false,
                             },
                         },
                     },
