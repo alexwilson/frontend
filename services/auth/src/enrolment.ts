@@ -12,7 +12,9 @@ import { applyHtmlSecurityHeaders } from './views/headers'
 import * as allowlist from './domain/allowlist'
 import * as passkeys from './domain/passkeys'
 
-export const ENROLMENT_LINK_TTL_SECONDS = 5 * 60
+// Long enough for slow mail: a first send to a new mailbox took more than
+// five minutes to arrive.
+export const ENROLMENT_LINK_TTL_SECONDS = 30 * 60
 
 export async function canEnrol(db: Db, email: string): Promise<boolean> {
   if (!(await allowlist.isAllowed(db, email))) return false

@@ -44,7 +44,7 @@ sign-in surface.
 
 1. An admin adds the email to the allowlist in `/auth/manage`.
 2. The user enters the email on `/auth/sign-in`. The worker sends a
-   single-use link that expires in 5 minutes.
+   single-use link that expires in 30 minutes.
 3. The link opens a confirm page that names the email. The button there
    creates a session marked `authMethod = 'magic-link'` and lands on
    `/auth/passkeys`.
