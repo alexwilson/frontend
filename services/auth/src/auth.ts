@@ -9,6 +9,7 @@ import { APPS } from './apps/registry'
 import { schema } from './schema'
 import { dbFor } from './domain/db'
 import * as allowlist from './domain/allowlist'
+import * as sessionsDomain from './domain/sessions'
 import { ENROLMENT_LINK_TTL_SECONDS, canEnrol, sendEnrolmentLink } from './enrolment'
 
 // How a session was created, from the better-auth endpoint that created it.
@@ -172,6 +173,12 @@ export function createAuth(env: Env) {
                 timezone: cf.timezone ?? null,
               },
             }
+          },
+          // An enrolment session is only for adding a first passkey. Once
+          // the user signs in with one, end it. See ADR 0014.
+          after: async (created) => {
+            const { userId, authMethod } = created as { userId: string; authMethod?: string | null }
+            if (authMethod === 'passkey') await sessionsDomain.revokeEnrolmentSessions(dbFor(env), userId)
           },
         },
       },
