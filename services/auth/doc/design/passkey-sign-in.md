@@ -159,3 +159,19 @@ Each phase deploys alone. Phases 1 and 2 can be reverted.
    enough, or is Workers Paid needed?
 6. Two tabs refreshing one account row at once can lose the single-use
    refresh token. Not new; decide whether to fix it here.
+
+## From the threat audit (2026-12-27)
+
+Fixed in phase 2: a passkey sign-in ends the user's `magic-link`
+sessions; the passkey and magic-link endpoints do not answer CORS; admin
+recovery revokes sessions before it deletes passkeys.
+
+Left for phase 3:
+
+- The session rule refuses only `magic-link`. A null `authMethod` passes,
+  because sessions made before migration `0005` are null. Phase 3 should
+  allow `passkey` only, in the middleware and in the token broker's JWT #1
+  check. Admin impersonation makes null sessions and will need a decision.
+- The enrolment link signs in on a GET. A confirm page that shows the
+  email and POSTs would stop mail scanners using up the link, and stop
+  one user sending their own link to another person.

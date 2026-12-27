@@ -57,6 +57,9 @@ app.use('/auth/*', async (c, next) => {
     path === '/auth/manage/sign-in' ||
     path === '/auth/passkeys' ||
     path === '/auth/sign-in' ||
+    path === '/auth/sign-in/magic-link' ||
+    path === '/auth/magic-link/verify' ||
+    path.startsWith('/auth/passkey/') ||
     path.startsWith('/auth/admin/')
   ) {
     return next()

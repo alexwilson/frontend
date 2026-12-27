@@ -16,7 +16,7 @@
 // "Sign out everywhere" (bulk) goes through auth.api.revokeUserSessions in
 // the controller — better-auth's admin plugin handles it and gives us a
 // free permission re-check.
-import { asc, eq, gt, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, sql } from 'drizzle-orm'
 import { session, user } from '../schema'
 import type { Db } from './db'
 
@@ -141,6 +141,12 @@ export async function getActive(db: Db, sessionId: string): Promise<ActiveSessio
 // from this session fail their `sid` existence check on next use. Other
 // sessions for the same user are untouched. Caller is responsible for
 // guarding against admins signing out their own current session (foot-gun).
+// Ends a user's enrolment sessions. Called when the user gets a passkey
+// session, so an enrolment session cannot outlive the enrolment.
+export async function revokeEnrolmentSessions(db: Db, userId: string): Promise<void> {
+  await db.delete(session).where(and(eq(session.userId, userId), eq(session.authMethod, 'magic-link'))).run()
+}
+
 export async function revoke(db: Db, sessionId: string): Promise<void> {
   await db.delete(session).where(eq(session.id, sessionId)).run()
 }

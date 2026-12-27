@@ -227,11 +227,13 @@ async function handlePost(c: Ctx, auth: Auth): Promise<Response> {
       case 'delete-passkeys':
         // Recovery for a lost device: with no passkeys the user can enrol
         // again by email. Sessions go too, so the lost device is signed out.
-        await passkeys.deleteAllForUser(db, userId)
+        // Sessions first: if this stops half way, the lost device is
+        // already signed out.
         await auth.api.revokeUserSessions({
           body: { userId },
           headers: c.req.raw.headers,
         })
+        await passkeys.deleteAllForUser(db, userId)
         break
       default:
         throw new Error('unknown action')
