@@ -5,6 +5,7 @@ import { appById, appByProviderId } from './apps/registry'
 import { handleAppToken, handleAppSignOut } from './app-token'
 import { handleManage, handleManageSignIn } from './manage'
 import { handlePasskeys } from './passkeys'
+import { handleSignIn } from './sign-in'
 import { handleScheduled } from './cron'
 import { renderErrorPageFromCode } from './views/error'
 import { applyHtmlSecurityHeaders } from './views/headers'
@@ -55,6 +56,7 @@ app.use('/auth/*', async (c, next) => {
     path === '/auth/manage' ||
     path === '/auth/manage/sign-in' ||
     path === '/auth/passkeys' ||
+    path === '/auth/sign-in' ||
     path.startsWith('/auth/admin/')
   ) {
     return next()
@@ -93,6 +95,12 @@ app.post('/auth/manage', rateLimit, async (c) => {
 app.get('/auth/manage/sign-in', rateLimit, async (c) => {
   const auth = createAuth(c.env)
   return handleManageSignIn(c, auth)
+})
+
+// Server-rendered sign-in page. The passkey ceremony runs only here.
+app.get('/auth/sign-in', async (c) => {
+  const auth = createAuth(c.env)
+  return handleSignIn(c, auth)
 })
 
 // Server-rendered page where a signed-in user manages their own passkeys.

@@ -98,10 +98,6 @@ describe('passkeys', () => {
     t.close()
   })
 
-  it('refuses the passkeys page without a session', async () => {
-    const res = await call('/auth/passkeys')
-    expect(res.status).toBe(401)
-  })
 
   it('records github as the method of a GitHub session', async () => {
     const start = await call('/auth/sign-in/social', { provider: 'github', callbackURL: `${ORIGIN}/done` })
@@ -196,5 +192,11 @@ describe('passkeys', () => {
 
     const who = await call('/auth/get-session')
     expect(((await who.json()) as { user: { email: string } }).user.email).toBe(EMAIL)
+  })
+
+  it('skips the sign-in page when already signed in', async () => {
+    const res = await call(`/auth/sign-in?callbackURL=${encodeURIComponent('https://app.test/cms/')}`)
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe('https://app.test/cms/')
   })
 })

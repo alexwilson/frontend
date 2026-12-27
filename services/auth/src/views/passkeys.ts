@@ -33,7 +33,7 @@ export function renderPasskeysPage(opts: RenderPasskeysPageOpts): string {
       <p id="passkey-error" role="alert" class="flash flash-err" hidden></p>
       <fieldset role="group">
         <input id="passkey-name" type="text" maxlength="64" placeholder="Name, e.g. MacBook" aria-label="Passkey name"/>
-        <button type="button" id="passkey-add">Add a passkey</button>
+        <button type="button" id="passkey-add" style="white-space:nowrap">Add a passkey</button>
       </fieldset>
     </section>
     ${PASSKEYS_JS}`
@@ -46,9 +46,9 @@ export function renderPasskeysPage(opts: RenderPasskeysPageOpts): string {
   })
 }
 
-const PASSKEYS_JS = `<script>
-(function(){
-  var error = document.getElementById('passkey-error')
+// Shared by the passkeys and sign-in pages: the error line and a small
+// client for the plugin's /auth/passkey/* endpoints.
+export const PASSKEY_API_JS = `var error = document.getElementById('passkey-error')
   function fail(e){ error.textContent = (e && e.message) || 'Something went wrong.'; error.hidden = false }
   async function api(path, body){
     var res = await fetch('/auth/passkey/' + path, body === undefined ? {} : {
@@ -59,7 +59,11 @@ const PASSKEYS_JS = `<script>
     var data = await res.json().catch(function(){ return {} })
     if (!res.ok) throw new Error(data.message || 'Request failed (' + res.status + ')')
     return data
-  }
+  }`
+
+const PASSKEYS_JS = `<script>
+(function(){
+  ${PASSKEY_API_JS}
   document.getElementById('passkey-add').addEventListener('click', async function(){
     error.hidden = true
     try {

@@ -6,11 +6,12 @@ import type { Env } from './env'
 import type { Auth } from './auth'
 import { renderPasskeysPage } from './views/passkeys'
 import { applyHtmlSecurityHeaders } from './views/headers'
+import { redirectToSignIn } from './sign-in'
 
 export async function handlePasskeys(c: Context<{ Bindings: Env }>, auth: Auth): Promise<Response> {
   const headers = c.req.raw.headers
   const session = await auth.api.getSession({ headers })
-  if (!session?.user) return c.text('Unauthorized', 401)
+  if (!session?.user) return redirectToSignIn(c, '/auth/passkeys')
 
   const passkeys = await auth.api.listPasskeys({ headers })
 
