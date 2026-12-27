@@ -17,5 +17,9 @@ export async function handlePasskeys(c: Context<{ Bindings: Env }>, auth: Auth):
 
   c.header('cache-control', 'private, no-store')
   applyHtmlSecurityHeaders(c)
-  return c.html(renderPasskeysPage({ email: session.user.email, passkeys }))
+  return c.html(renderPasskeysPage({
+    email: session.user.email,
+    passkeys,
+    enrolling: session.session.authMethod === 'magic-link',
+  }))
 }

@@ -5,7 +5,7 @@ import { appById, appByProviderId } from './apps/registry'
 import { handleAppToken, handleAppSignOut } from './app-token'
 import { handleManage, handleManageSignIn } from './manage'
 import { handlePasskeys } from './passkeys'
-import { handleSignIn } from './sign-in'
+import { handleSignIn, redirectToSignIn } from './sign-in'
 import { handleScheduled } from './cron'
 import { renderErrorPageFromCode } from './views/error'
 import { applyHtmlSecurityHeaders } from './views/headers'
@@ -64,6 +64,33 @@ app.use('/auth/*', async (c, next) => {
   return corsMiddleware(c, next)
 })
 
+// A magic-link session exists only to enrol a passkey. It may reach the
+// paths below and nothing else. See ADR 0014.
+function openToEnrolmentSession(path: string): boolean {
+  return (
+    path === '/auth/passkeys' ||
+    path.startsWith('/auth/passkey/') ||
+    path === '/auth/sign-in' ||
+    path === '/auth/sign-in/magic-link' ||
+    path === '/auth/magic-link/verify' ||
+    path === '/auth/sign-out' ||
+    path === '/auth/get-session' ||
+    path === '/auth/error' ||
+    path === '/auth/jwks'
+  )
+}
+
+app.use('/auth/*', async (c, next) => {
+  if (!c.req.header('cookie') || openToEnrolmentSession(c.req.path)) return next()
+  const current = await createAuth(c.env).api.getSession({
+    headers: c.req.raw.headers,
+    query: { disableRefresh: true },
+  })
+  if (current?.session.authMethod !== 'magic-link') return next()
+  if (c.req.method === 'GET' && c.req.path === '/auth/manage') return redirectToSignIn(c, '/auth/manage')
+  return c.json({ error: 'passkey_required' }, 401)
+})
+
 // Per-app capability endpoint. POST-only per RFC 6749 §3.2 — GET would leak
 // the requested scope to URL bars, server logs, and Referer headers.
 // `:id` matches anything; appById gates on the registry. Unknown ids 404
@@ -107,6 +134,12 @@ app.get('/auth/sign-in', async (c) => {
 app.get('/auth/passkeys', async (c) => {
   const auth = createAuth(c.env)
   return handlePasskeys(c, auth)
+})
+
+// Each call can send an email, so it is rate limited before better-auth.
+app.post('/auth/sign-in/magic-link', rateLimit, async (c) => {
+  const auth = createAuth(c.env)
+  return auth.handler(c.req.raw)
 })
 
 // Error landing page — better-auth's onAPIError.errorURL redirects here

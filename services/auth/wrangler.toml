@@ -8,6 +8,7 @@ main = "./src/index.ts"
 [vars]
 BASE_URL = "https://alexwilson.tech"
 TRUSTED_ORIGINS = "https://alexwilson.tech,https://local.alexwilson.tech"
+EMAIL_FROM = "auth@platform.alexwilson.tech"
 
 [triggers]
 # Idle-revocation cron: every 5 min, src/cron.ts revokes upstream access
@@ -21,6 +22,10 @@ binding = "AUTH_DB"
 database_name = "auth-db"
 database_id = "70ccc48c-646f-4d82-825b-f4ad227059aa"
 migrations_dir = "./migrations"
+
+# Cloudflare Email Service, for enrolment links. See ADR 0014.
+[[send_email]]
+name = "EMAIL"
 
 # namespace_id is per-account and scoped to this worker; pick a free integer.
 [[unsafe.bindings]]
