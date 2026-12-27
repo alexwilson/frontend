@@ -39,8 +39,9 @@ describe('magic-link enrolment', () => {
   const device = new SoftAuthenticator()
   let app: typeof import('../index').default
 
-  async function call(path: string, body?: unknown, form = false): Promise<Response> {
+  async function call(path: string, body?: unknown, form = false, ip?: string): Promise<Response> {
     const headers = new Headers({ origin: ORIGIN })
+    if (ip) headers.set('cf-connecting-ip', ip)
     if (cookies.size) headers.set('cookie', [...cookies].map(([k, v]) => `${k}=${v}`).join('; '))
     if (body !== undefined) headers.set('content-type', form ? 'application/x-www-form-urlencoded' : 'application/json')
     const res = await app.fetch(
@@ -61,8 +62,12 @@ describe('magic-link enrolment', () => {
     return res
   }
 
+  // better-auth limits link requests per IP when NODE_ENV is production, as
+  // it is in CI. Each request comes from a new address so the limit, which
+  // is not under test here, does not hide a send.
+  let requests = 0
   const requestLink = (email: string, extra: Record<string, string> = {}) =>
-    call('/auth/sign-in/magic-link', { email, ...extra })
+    call('/auth/sign-in/magic-link', { email, ...extra }, false, `203.0.113.${++requests}`)
 
   async function addPasskey(): Promise<void> {
     const options = await call('/auth/passkey/generate-register-options')
@@ -118,7 +123,7 @@ describe('magic-link enrolment', () => {
   })
 
   it('creates a magic-link session when the link is followed', async () => {
-    await requestLink(EMAIL)
+    expect((await requestLink(EMAIL)).status).toBe(200)
     const res = await call(lastLink.pathname + lastLink.search)
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toBe(`${ORIGIN}/auth/passkeys`)
@@ -188,6 +193,21 @@ describe('magic-link enrolment', () => {
     })
   })
 
+  it('does not let another trusted origin call the passkey or link endpoints', async () => {
+    const preflight = (path: string) =>
+      app.fetch(
+        new Request(`${ORIGIN}${path}`, {
+          method: 'OPTIONS',
+          headers: { origin: 'https://app.test', 'access-control-request-method': 'POST' },
+        }),
+        env as never,
+      )
+    for (const path of ['/auth/passkey/delete-passkey', '/auth/sign-in/magic-link', '/auth/magic-link/verify']) {
+      expect((await preflight(path)).headers.get('access-control-allow-origin')).toBeNull()
+    }
+    expect((await preflight('/auth/app/cms/token')).headers.get('access-control-allow-origin')).toBe('https://app.test')
+  })
+
   it('sends nothing once the user has a passkey', async () => {
     const res = await requestLink(EMAIL)
     expect(res.status).toBe(200)
@@ -207,6 +227,11 @@ describe('magic-link enrolment', () => {
       expect((await call('/auth/manage')).status).toBe(200)
     })
 
+    it('ends the enrolment session once a passkey session exists', async () => {
+      const rows = await t.db.select().from(session).all()
+      expect(rows.map((r) => r.authMethod)).toEqual(['passkey'])
+    })
+
     it('removes the passkeys and sessions of another user', async () => {
       await t.db.insert(user).values({
         id: 'u-other', name: 'Other', email: OTHER, emailVerified: true,
@@ -222,7 +247,7 @@ describe('magic-link enrolment', () => {
         expiresAt: new Date(Date.now() + 3600_000), createdAt: new Date(), updatedAt: new Date(),
       } as never).run()
 
-      await requestLink(OTHER)
+      expect((await requestLink(OTHER)).status).toBe(200)
       expect(send).not.toHaveBeenCalled()
 
       const res = await call('/auth/manage', { _action: 'delete-passkeys', userId: 'u-other' }, true)
@@ -231,7 +256,7 @@ describe('magic-link enrolment', () => {
       expect(await t.db.select().from(session).where(eq(session.userId, 'u-other')).all()).toHaveLength(0)
       expect(await t.db.select().from(passkey).all()).toHaveLength(1)
 
-      await requestLink(OTHER)
+      expect((await requestLink(OTHER)).status).toBe(200)
       expect(send).toHaveBeenCalledTimes(1)
     })
 
