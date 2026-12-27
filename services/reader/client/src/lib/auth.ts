@@ -1,5 +1,5 @@
 const TOKEN_URL = "https://alexwilson.tech/auth/token"
-const SIGN_IN_URL = "https://alexwilson.tech/auth/sign-in/social"
+const SIGN_IN_URL = "https://alexwilson.tech/auth/sign-in"
 const STALE_MS = 10 * 60_000
 
 let token: string | null = null
@@ -29,14 +29,7 @@ export async function refreshToken(): Promise<string | null> {
   return token
 }
 
-export async function signIn(): Promise<void> {
-  const res = await fetch(SIGN_IN_URL, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider: "github", callbackURL: window.location.href }),
-  })
-  const { url } = (await res.json()) as { url?: string }
-  if (!url) throw new Error("sign-in: no redirect url")
-  window.location.href = url
+// The auth service owns sign-in. It sends the browser back here after.
+export function signIn(): void {
+  window.location.href = `${SIGN_IN_URL}?callbackURL=${encodeURIComponent(window.location.href)}`
 }
