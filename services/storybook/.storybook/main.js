@@ -44,9 +44,6 @@ module.exports = {
             api: 'modern',
             sassOptions: {
               importers: [new sass.NodePackageImporter()],
-              // No byte-order mark: the CSS goes into a <style> tag, where
-              // a leading mark makes the first selector invalid.
-              charset: false,
             },
           },
         },

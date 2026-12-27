@@ -231,8 +231,6 @@ const config: GatsbyConfig = {
         api: "modern",
         sassOptions: {
           importers: [new (require("sass").NodePackageImporter)()],
-          // No byte-order mark: the CSS is joined with other CSS and inlined.
-          charset: false,
         },
       },
     },
