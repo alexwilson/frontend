@@ -62,7 +62,9 @@
             &::-webkit-details-marker { display: none; }
 
             &::after {
-                content: '▶';
+                // The arrow as an escape. A literal one makes Sass add a
+                // byte-order mark, which breaks the first rule in a style tag.
+                content: #{'"\\25B6"'};
                 font-size: 0.5em;
                 color: $grey-4;
                 display: inline-block;
