@@ -79,17 +79,15 @@ describe('magic-link enrolment', () => {
     expect(await res.json()).toEqual({ status: true })
   })
 
-  it('sends an allowlisted email a link that lands on the passkeys page', async () => {
+  it('sends an allowlisted email a link to the confirm page', async () => {
     const res = await requestLink(EMAIL, { callbackURL: 'https://app.test/elsewhere' })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ status: true })
 
     expect(send).toHaveBeenCalledTimes(1)
     expect(send.mock.calls[0][0]).toMatchObject({ to: EMAIL, from: 'auth@mail.test' })
-    const link = lastLink
-    expect(link.origin + link.pathname).toBe(`${ORIGIN}/auth/magic-link/verify`)
-    expect(link.searchParams.get('callbackURL')).toBe('/auth/passkeys')
-    expect(link.searchParams.get('errorCallbackURL')).toBe('/auth/error')
+    expect(lastLink.origin + lastLink.pathname).toBe(`${ORIGIN}/auth/enrol`)
+    expect([...lastLink.searchParams.keys()]).toEqual(['token'])
   })
 
   it('stores the token hashed', async () => {
@@ -100,9 +98,46 @@ describe('magic-link enrolment', () => {
     expect(JSON.stringify(rows)).not.toContain(token)
   })
 
-  it('creates a magic-link session when the link is followed', async () => {
+  const token = () => lastLink.searchParams.get('token') ?? ''
+  const confirm = (origin = ORIGIN) =>
+    app.fetch(
+      new Request(`${ORIGIN}/auth/enrol`, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: token() }),
+      }),
+      env as never,
+    )
+
+  it('opens a confirm page that names the email and does not use up the link', async () => {
     expect((await requestLink(EMAIL)).status).toBe(200)
-    const res = await call(lastLink.pathname + lastLink.search)
+    for (let visit = 0; visit < 2; visit++) {
+      const res = await call(lastLink.pathname + lastLink.search)
+      expect(res.status).toBe(200)
+      expect(res.headers.get('cache-control')).toContain('no-store')
+      expect(res.headers.get('referrer-policy')).toBe('same-origin')
+      const html = await res.text()
+      expect(html).toContain(EMAIL)
+      expect(html).toContain('action="/auth/enrol"')
+    }
+    expect(await t.db.select().from(session).all()).toHaveLength(0)
+  })
+
+  it('does not sign in on a plain GET of the plugin endpoint', async () => {
+    const res = await call(`/auth/magic-link/verify?token=${token()}&callbackURL=%2Fauth%2Fpasskeys`)
+    expect(res.status).toBe(404)
+    expect(await t.db.select().from(session).all()).toHaveLength(0)
+  })
+
+  it('refuses a confirm sent from another origin', async () => {
+    for (const origin of ['https://app.test', 'https://evil.test']) {
+      expect((await confirm(origin)).status).toBe(403)
+    }
+    expect(await t.db.select().from(session).all()).toHaveLength(0)
+  })
+
+  it('creates a magic-link session when the link is confirmed', async () => {
+    const res = await call('/auth/enrol', { token: token() }, true)
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toBe(`${ORIGIN}/auth/passkeys`)
 
@@ -114,13 +149,14 @@ describe('magic-link enrolment', () => {
   })
 
   it('rejects a link that was already used', async () => {
-    const saved = new Map(cookies)
-    cookies.clear()
-    const res = await call(lastLink.pathname + lastLink.search)
+    const page = await app.fetch(new Request(lastLink), env as never)
+    expect(page.status).toBe(302)
+    expect(page.headers.get('location')).toBe('/auth/error?error=INVALID_TOKEN')
+
+    const res = await confirm()
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toContain('/auth/error?error=INVALID_TOKEN')
     expect(await t.db.select().from(session).all()).toHaveLength(1)
-    for (const [k, v] of saved) cookies.set(k, v)
   })
 
   describe('a magic-link session', () => {
@@ -180,7 +216,7 @@ describe('magic-link enrolment', () => {
         }),
         env as never,
       )
-    for (const path of ['/auth/passkey/delete-passkey', '/auth/sign-in/magic-link', '/auth/magic-link/verify']) {
+    for (const path of ['/auth/passkey/delete-passkey', '/auth/sign-in/magic-link', '/auth/enrol']) {
       expect((await preflight(path)).headers.get('access-control-allow-origin')).toBeNull()
     }
     expect((await preflight('/auth/app/cms/token')).headers.get('access-control-allow-origin')).toBe('https://app.test')

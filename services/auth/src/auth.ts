@@ -10,7 +10,7 @@ import { schema } from './schema'
 import { dbFor } from './domain/db'
 import * as allowlist from './domain/allowlist'
 import * as sessionsDomain from './domain/sessions'
-import { ENROLMENT_LINK_TTL_SECONDS, canEnrol, sendEnrolmentLink } from './enrolment'
+import { ENROLMENT_LINK_TTL_SECONDS, canEnrol, hashEnrolmentToken, sendEnrolmentLink } from './enrolment'
 
 // How a session was created, from the better-auth endpoint that created it.
 // Anything else stays null. See ADR 0014.
@@ -249,7 +249,7 @@ export function createAuth(env: Env) {
       // Enrolment links. The endpoint answers the same way whether or not a
       // link is sent, so errors are logged and not thrown. See ADR 0014.
       magicLink({
-        storeToken: 'hashed',
+        storeToken: { type: 'custom-hasher', hash: hashEnrolmentToken },
         expiresIn: ENROLMENT_LINK_TTL_SECONDS,
         sendMagicLink: async ({ email, token }) => {
           try {

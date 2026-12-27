@@ -45,6 +45,10 @@ export function renderErrorPage(opts: RenderErrorPageOpts): string {
 // the generic message.
 
 const KNOWN_ERRORS: Record<string, { heading: string; message: string }> = {
+  INVALID_TOKEN: {
+    heading: 'Link not valid',
+    message: 'This link was already used or has expired. Ask for a new one on the sign-in page.',
+  },
   EMAIL_NOT_ALLOWED: {
     heading: 'Sign-up not allowed',
     message: "Your email isn't on the allowlist for this site. If you think this is a mistake, contact the admin.",
