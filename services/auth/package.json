@@ -21,7 +21,7 @@
     "@octokit/request": "10.0.13",
     "better-auth": "1.7.7",
     "drizzle-orm": "0.45.2",
-    "hono": "4.13.16"
+    "hono": "4.13.26"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260817.1",
