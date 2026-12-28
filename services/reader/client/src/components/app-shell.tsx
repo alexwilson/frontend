@@ -2,12 +2,14 @@ import React from "react"
 import { Outlet, ScrollRestoration, useNavigation } from "react-router-dom"
 
 import { AppLayout } from "./app-layout"
+import { PullToRefresh } from "./pull-to-refresh"
 
 export function AppShell() {
   const navigation = useNavigation()
   return (
     <AppLayout>
       {navigation.state === "loading" && <PendingBar />}
+      <PullToRefresh />
       <Outlet />
       <ScrollRestoration />
     </AppLayout>

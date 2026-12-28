@@ -9,6 +9,7 @@ import TimelineScroll, {
 import { utcDate } from "@alexwilson/ds-legacy-components/src/util-date"
 
 import { FeedList, FeedListHandle } from "../components/feed-list"
+import { RefreshButton } from "../components/refresh-button"
 import { byPublishedDesc, type FeedEntry } from "../lib/entries"
 import { useReadState } from "../lib/read-state"
 import { getFeed, getIndex, type Index } from "../lib/api"
@@ -17,7 +18,7 @@ import { swr } from "../lib/cache"
 export async function feedLoader({ params }: LoaderFunctionArgs) {
   const id = params.feedId ?? ""
   const [entries, index] = await Promise.all([
-    swr(`feed:${id}`, () => getFeed(id)),
+    swr(`feed:${id}`, (fresh) => getFeed(id, fresh)),
     swr("index", getIndex),
   ])
   return { entries, index, feedId: id }
@@ -96,6 +97,7 @@ function FeedView({
       header={
         <div className="reader-toolbar">
           <h1>{title}</h1>
+          <RefreshButton />
         </div>
       }
       sidebar={

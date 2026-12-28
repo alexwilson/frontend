@@ -9,6 +9,11 @@ html, body {
   padding: 0;
 }
 
+// The app draws its own pull-to-refresh, so turn off the browser's.
+html {
+  overscroll-behavior-y: contain;
+}
+
 .reader-toolbar {
   display: flex;
   align-items: baseline;
@@ -292,6 +297,25 @@ html, body {
   text-decoration: underline;
 }
 
+.reader-refresh {
+  font: inherit;
+  font-size: 0.8rem;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $grey-4;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: $grey-5;
+    text-decoration: underline;
+  }
+  &:disabled {
+    cursor: default;
+  }
+}
+
 .reader-status {
   padding: 2rem 1rem;
 }
@@ -333,6 +357,20 @@ html, body {
   to {
     rotate: 1turn;
   }
+}
+
+.reader-pull {
+  position: fixed;
+  top: -2.5rem;
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  margin-left: -1.25rem;
+  padding: 0.625rem;
+  border-radius: 50%;
+  background: $white;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
 }
 
 .reader-signin {

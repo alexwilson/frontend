@@ -3,6 +3,7 @@ import { Link, useLoaderData } from "react-router-dom"
 
 import Stream from "@alexwilson/ds-legacy-components/src/stream"
 
+import { RefreshButton } from "../components/refresh-button"
 import { relativeTime } from "../lib/entries"
 import { getIndex, type Feed, type Index } from "../lib/api"
 import { swr } from "../lib/cache"
@@ -76,6 +77,7 @@ function FeedsView({ feeds }: { feeds: Feed[] }) {
       header={
         <div className="reader-toolbar">
           <h1>Feeds</h1>
+          <RefreshButton />
         </div>
       }
     >
