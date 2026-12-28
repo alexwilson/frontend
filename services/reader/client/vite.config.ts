@@ -29,6 +29,12 @@ const tildeImporter = {
   },
 }
 
+const apiCache = {
+  cacheName: "reader-api",
+  cacheableResponse: { statuses: [200] },
+  expiration: { maxEntries: 64, maxAgeSeconds: 86_400 },
+}
+
 export default defineConfig(({ mode }) => ({
   base: mode === "production" ? "https://static.alexwilson.tech/reader/" : "/reader/",
   build: { outDir: "../dist", emptyOutDir: true },
@@ -42,16 +48,21 @@ export default defineConfig(({ mode }) => ({
         globPatterns: [],
         navigateFallback: null,
         inlineWorkboxRuntime: true,
+        // Workbox inlines each urlPattern into the worker, so they cannot share code.
         runtimeCaching: [
+          {
+            urlPattern: ({ url, request }) =>
+              url.pathname.startsWith("/reader/api/") &&
+              request.headers.has("authorization") &&
+              request.cache === "reload",
+            handler: "NetworkFirst",
+            options: apiCache,
+          },
           {
             urlPattern: ({ url, request }) =>
               url.pathname.startsWith("/reader/api/") && request.headers.has("authorization"),
             handler: "StaleWhileRevalidate",
-            options: {
-              cacheName: "reader-api",
-              cacheableResponse: { statuses: [200] },
-              expiration: { maxEntries: 64, maxAgeSeconds: 86_400 },
-            },
+            options: apiCache,
           },
         ],
       },

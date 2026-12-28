@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useLoaderData, useRevalidator } from "react-router-dom"
+import { useLoaderData } from "react-router-dom"
 
 import Stream from "@alexwilson/ds-legacy-components/src/stream"
 import StreamFilters, {
@@ -12,11 +12,12 @@ import TimelineScroll, {
 import { utcDate } from "@alexwilson/ds-legacy-components/src/util-date"
 
 import { FeedList, FeedListHandle } from "../components/feed-list"
+import { RefreshButton } from "../components/refresh-button"
 import { FeedEntry, byPublishedDesc, relativeTime } from "../lib/entries"
 import { useReadState } from "../lib/read-state"
 import { getIndex, getRiver, type Feed, type Index, type River } from "../lib/api"
-import { refreshToken } from "../lib/auth"
-import { invalidate, swr } from "../lib/cache"
+import { swr } from "../lib/cache"
+import { useRefresh } from "../lib/refresh"
 
 const REFRESH_MS = 5 * 60_000
 
@@ -47,20 +48,16 @@ export async function readerLoader() {
 
 export function ReaderRoute() {
   const { river, index } = useLoaderData() as { river: River; index: Index }
-  const revalidator = useRevalidator()
+  const { refresh } = useRefresh()
 
   useEffect(() => {
     document.title = "Reader"
   }, [])
 
-  // Background refresh as a revalidation (not a navigation) so the page stays put.
   useEffect(() => {
-    const id = window.setInterval(() => {
-      invalidate("river")
-      refreshToken().then(() => revalidator.revalidate())
-    }, REFRESH_MS)
+    const id = window.setInterval(refresh, REFRESH_MS)
     return () => window.clearInterval(id)
-  }, [revalidator])
+  }, [refresh])
 
   return (
     <ReaderView
@@ -316,6 +313,7 @@ function ReaderView({ entries, feeds, generatedAt }: ReaderViewProps) {
               Updated {relativeTime(generatedAt)}
             </span>
           )}
+          <RefreshButton />
           <div className="reader-tabs" role="group" aria-label="View">
             <button
               type="button"
