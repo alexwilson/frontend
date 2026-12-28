@@ -43,6 +43,13 @@
       "when": 1798386845571,
       "tag": "0005_passkeys_and_auth_method",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798458734574,
+      "tag": "0006_remove_github_sign_in",
+      "breakpoints": true
     }
   ]
 }

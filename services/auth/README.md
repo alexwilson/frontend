@@ -11,7 +11,7 @@ Two layers, deliberately separated:
 ```
  ┌────────────────────────────────────────────────────────────────────────┐
  │  Identity layer                                                        │
- │  One GitHub App ("identity App") with scope: user:email                │
+ │  Passkeys. A new user enrols a first passkey by an emailed link.       │
  │  → produces a better-auth session cookie (__Secure-auth.session,       │
  │    path=/auth/) consumed by every SPA on the domain via                │
  │    /auth/get-session.                                                  │
@@ -32,7 +32,7 @@ Two layers, deliberately separated:
  └────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Sign-in never grants capability.** A user who has signed in (identity App) has no GitHub credential that touches repositories. The CMS App is linked lazily — only on the first call to `/auth/app/cms/token`. Other apps on the domain can identify the same user via `/auth/get-session` without ever triggering a capability link.
+**Sign-in never grants capability.** A user who has signed in with a passkey has no GitHub credential at all. See [ADR 0014](./doc/arch/0014-passkey-only-sign-in.md). The CMS App is linked lazily — only on the first call to `/auth/app/cms/token`. Other apps on the domain can identify the same user via `/auth/get-session` without ever triggering a capability link.
 
 ### Two JWTs per app
 
@@ -62,20 +62,16 @@ sequenceDiagram
     actor User
     participant SPA as SPA (browser)
     participant Worker as Auth worker
-    participant GH as GitHub (Identity App)
 
     User->>SPA: Click "Sign in"
-    SPA->>Worker: GET /auth/sign-in/social?provider=github
-    Worker-->>SPA: 302 → GitHub authorize (PKCE S256, state)
-    SPA->>GH: Authorize
-    User->>GH: Grants user:email
-    GH-->>SPA: 302 → /auth/callback/github (code, state)
-    SPA->>Worker: GET /auth/callback/github
-    Worker->>GH: Exchange code (PKCE verifier)
-    GH-->>Worker: access_token (discarded after /user lookup)
-    Worker->>Worker: Upsert user, sign session
-    Worker-->>SPA: 302 → app, Set-Cookie __Secure-auth.session (Path=/auth/)
+    SPA->>Worker: GET /auth/sign-in?callbackURL=<app>
+    Worker-->>User: Sign-in page
+    User->>Worker: Passkey ceremony (/auth/passkey/*)
+    Worker->>Worker: Verify assertion, sign session
+    Worker-->>SPA: back to the app, Set-Cookie __Secure-auth.session (Path=/auth/)
 ```
+
+A provider callback never starts a session. `/auth/sign-in/social` answers 404, and the session hook refuses any session that does not come from a passkey or an enrolment link.
 
 ### CMS capability — lazy link on first access
 
@@ -152,7 +148,6 @@ Better-auth owns `/auth/*` and exposes the standard endpoints (sign-in, callback
 |---|---|---|
 | `/auth/app/<id>/token` | GET, POST | Token exchange for the named app. Returns `{ jwt: "..." }` (JWT #2) on success. Sets the `auth.id` cookie at `Path=/auth/app/<id>/`. 401 `{ needsLink, provider }` if the user hasn't linked the underlying account yet. 403 if no scope overlap. |
 | `/auth/manage` | GET, POST | Server-rendered admin UI. Role-gated to `admin`. Manages users, roles, bans, invitations (allowlist), per-app token revocation, per-device session revocation, full sign-out-everywhere. Renders each session with location + ISP captured at sign-in. |
-| `/auth/manage/sign-in` | GET | Server-side redirect to GitHub OAuth, returning to `/auth/manage` on success. |
 | `/auth/error` | GET | Friendly error page. better-auth's `onAPIError.errorURL` redirects here with `?error=<code>` on OAuth or callback failures. |
 | `/auth/sign-out` | POST | Intercepted to run each app's `onSignOut` hook (upstream revocation) and clear all per-app JWT #1 cookies before clearing the session. |
 | `/auth/jwks` | GET | Owned by better-auth's `jwt` plugin — public keys for verifying any JWT we issue. |
@@ -218,8 +213,6 @@ Fires `src/cron.ts`'s `handleScheduled` every 5 minutes for idle-token revocatio
 | Secret | Purpose |
 |---|---|
 | `BETTER_AUTH_SECRET` | Signs session cookies + encrypts JWKS private key at rest. `openssl rand -base64 32`. |
-| `GITHUB_CLIENT_ID` | Identity App client id |
-| `GITHUB_CLIENT_SECRET` | Identity App client secret |
 | `GITHUB_CMS_CLIENT_ID` | CMS App client id |
 | `GITHUB_CMS_CLIENT_SECRET` | CMS App client secret |
 
@@ -243,8 +236,6 @@ pnpm db:migrate:remote
 
 # 4. Secrets
 openssl rand -base64 32 | wrangler secret put BETTER_AUTH_SECRET
-wrangler secret put GITHUB_CLIENT_ID
-wrangler secret put GITHUB_CLIENT_SECRET
 wrangler secret put GITHUB_CMS_CLIENT_ID
 wrangler secret put GITHUB_CMS_CLIENT_SECRET
 
@@ -268,16 +259,14 @@ to the route host and better-auth rejects every POST as "Invalid origin".
 
 ### GitHub App configuration
 
-Both Apps share the same callback shape:
-
-| Setting | Identity App | CMS App |
-|---|---|---|
-| Callback URL | `https://alexwilson.tech/auth/callback/github` (+ localhost for dev) | `https://alexwilson.tech/auth/callback/github-cms` (+ localhost for dev) |
-| Expire user authorization tokens | On | On |
-| Webhook | Off | Off |
-| User permissions | Email addresses: Read | Email addresses: Read |
-| Installation permissions | (none) | Contents: R/W; Metadata: R; Pull requests: R/W |
-| Install on | (irrelevant — never installed) | `alexwilson/content` only |
+| Setting | CMS App |
+|---|---|
+| Callback URL | `https://alexwilson.tech/auth/callback/github-cms` (+ localhost for dev) |
+| Expire user authorization tokens | On |
+| Webhook | Off |
+| User permissions | Email addresses: Read |
+| Installation permissions | Contents: R/W; Metadata: R; Pull requests: R/W |
+| Install on | `alexwilson/content` only |
 
 ## Migrations
 

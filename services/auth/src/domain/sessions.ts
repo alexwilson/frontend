@@ -118,7 +118,7 @@ export async function listAllByUser(db: Db): Promise<Map<string, SessionRow[]>> 
   return map
 }
 
-// Returns null for missing OR expired sessions. Used by JWT #1's `sid` check
+// Returns null for a missing, expired or non-passkey session. Used by JWT #1's `sid` check
 // in app-token.ts — a JWT whose session row is gone is treated as invalid
 // even if its signature + exp would otherwise pass. This is what gives us
 // per-device revocation despite better-auth's shared-upstream-token model.
@@ -127,13 +127,14 @@ export async function listAllByUser(db: Db): Promise<Map<string, SessionRow[]>> 
 // was baked into the JWT at issuance.
 export async function getActive(db: Db, sessionId: string): Promise<ActiveSession | null> {
   const row = await db
-    .select({ userId: session.userId, expiresAt: session.expiresAt, role: user.role })
+    .select({ userId: session.userId, expiresAt: session.expiresAt, role: user.role, authMethod: session.authMethod })
     .from(session)
     .innerJoin(user, eq(session.userId, user.id))
     .where(eq(session.id, sessionId))
     .get()
   if (!row) return null
   if (row.expiresAt.getTime() < Date.now()) return null
+  if (row.authMethod !== 'passkey') return null
   return { userId: row.userId, expiresAt: row.expiresAt, role: row.role }
 }
 

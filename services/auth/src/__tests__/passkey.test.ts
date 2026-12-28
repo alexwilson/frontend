@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { makeTestDb } from './test-db'
 import { SoftAuthenticator } from './soft-authenticator'
-import { makeTestClient } from './test-client'
+import { enrolByEmail, makeMailbox, makeTestClient } from './test-client'
 import { allowedEmail, passkey, session, user } from '../schema'
 
 const t = makeTestDb()
@@ -15,37 +15,22 @@ vi.mock('drizzle-orm/d1', () => ({ drizzle: () => t.db }))
 const EMAIL = 'me@example.com'
 const ORIGIN = 'https://auth.test'
 const RP_ID = 'auth.test'
-const ISS = encodeURIComponent('https://github.com/login/oauth')
+const mailbox = makeMailbox()
 const env = {
   AUTH_DB: {},
+  EMAIL: { send: mailbox.send },
+  EMAIL_FROM: 'auth@mail.test',
   BASE_URL: ORIGIN,
   // A trusted SPA origin that must not be accepted for a WebAuthn ceremony.
   TRUSTED_ORIGINS: 'https://auth.test,https://app.test',
   BETTER_AUTH_SECRET: 'x'.repeat(40),
-  GITHUB_CLIENT_ID: 'id',
-  GITHUB_CLIENT_SECRET: 'secret',
   GITHUB_CMS_CLIENT_ID: 'cms-id',
   GITHUB_CMS_CLIENT_SECRET: 'cms-secret',
 }
 
-const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
-
-function stubGitHub(input: RequestInfo | URL): Promise<Response> {
-  const url = String(input instanceof Request ? input.url : input)
-  if (url.includes('/login/oauth/access_token')) {
-    return Promise.resolve(json({ access_token: 'gho_test', token_type: 'bearer', scope: 'user:email' }))
-  }
-  if (url.includes('api.github.com/user/emails')) {
-    return Promise.resolve(json([{ email: EMAIL, primary: true, verified: true }]))
-  }
-  if (url.includes('api.github.com/user')) {
-    return Promise.resolve(json({ id: 42, login: 'me', name: 'Me', email: EMAIL }))
-  }
-  return Promise.reject(new Error(`unexpected fetch: ${url}`))
-}
-
 describe('passkeys', () => {
-  const { cookies, call } = makeTestClient(ORIGIN, (request) => app.fetch(request, env as never))
+  const client = makeTestClient(ORIGIN, (request) => app.fetch(request, env as never))
+  const { cookies, call } = client
   const device = new SoftAuthenticator()
   let app: typeof import('../index').default
 
@@ -68,26 +53,17 @@ describe('passkeys', () => {
   const sessionRows = () => t.db.select().from(session).all()
 
   beforeAll(async () => {
-    vi.stubGlobal('fetch', stubGitHub)
     app = (await import('../index')).default
     await t.db.insert(allowedEmail).values({ email: EMAIL, createdAt: new Date().toISOString() }).run()
   })
-  afterAll(() => {
-    vi.unstubAllGlobals()
-    t.close()
-  })
+  afterAll(() => t.close())
 
-
-  it('records github as the method of a GitHub session', async () => {
-    const start = await call('/auth/sign-in/social', { provider: 'github', callbackURL: `${ORIGIN}/done` })
-    const { url } = (await start.json()) as { url: string }
-    const state = new URL(url).searchParams.get('state')
-    const callback = await call(`/auth/callback/github?code=c1&state=${state}&iss=${ISS}`)
-    expect(callback.headers.get('location')).toBe(`${ORIGIN}/done`)
+  it('records magic-link as the method of an enrolment session', async () => {
+    await enrolByEmail(client, mailbox, EMAIL)
 
     const rows = await sessionRows()
     expect(rows).toHaveLength(1)
-    expect(rows[0].authMethod).toBe('github')
+    expect(rows[0].authMethod).toBe('magic-link')
   })
 
   it('asks the browser for a verified, discoverable credential on our RP ID', async () => {
@@ -165,9 +141,8 @@ describe('passkeys', () => {
     })
     expect(res.status).toBe(200)
 
-    const rows = await sessionRows()
-    expect(rows).toHaveLength(2)
-    expect(rows.map((r) => r.authMethod).sort()).toEqual(['github', 'passkey'])
+    // The passkey sign-in ends the enrolment session.
+    expect((await sessionRows()).map((r) => r.authMethod)).toEqual(['passkey'])
 
     const who = await call('/auth/get-session')
     expect(((await who.json()) as { user: { email: string } }).user.email).toBe(EMAIL)

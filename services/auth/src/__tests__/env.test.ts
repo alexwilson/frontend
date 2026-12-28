@@ -7,8 +7,6 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     BASE_URL: 'https://auth.test',
     TRUSTED_ORIGINS: 'https://app.test,https://other.test',
     BETTER_AUTH_SECRET: 'secret',
-    GITHUB_CLIENT_ID: 'x',
-    GITHUB_CLIENT_SECRET: 'x',
     GITHUB_CMS_CLIENT_ID: 'x',
     GITHUB_CMS_CLIENT_SECRET: 'x',
     ...overrides,

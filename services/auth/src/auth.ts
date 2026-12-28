@@ -13,11 +13,10 @@ import * as sessionsDomain from './domain/sessions'
 import { ENROLMENT_LINK_TTL_SECONDS, canEnrol, hashEnrolmentToken, sendEnrolmentLink } from './enrolment'
 
 // How a session was created, from the better-auth endpoint that created it.
-// Anything else stays null. See ADR 0014.
-function authMethodFor(path: string | undefined): 'passkey' | 'magic-link' | 'github' | null {
+// No other endpoint may create one. See ADR 0014.
+function authMethodFor(path: string | undefined): 'passkey' | 'magic-link' | null {
   if (path?.startsWith('/passkey/')) return 'passkey'
   if (path?.startsWith('/magic-link/')) return 'magic-link'
-  if (path?.startsWith('/callback/')) return 'github'
   return null
 }
 
@@ -159,6 +158,7 @@ export function createAuth(env: Env) {
           before: async (sessionData, context) => {
             const ctx = context as { request?: Request; path?: string } | undefined
             const authMethod = authMethodFor(ctx?.path)
+            if (!authMethod) return false
             const cf = ctx?.request?.cf as IncomingRequestCfProperties | undefined
             if (!cf) return { data: { ...sessionData, authMethod } }
             return {
@@ -181,16 +181,6 @@ export function createAuth(env: Env) {
             if (authMethod === 'passkey') await sessionsDomain.revokeEnrolmentSessions(dbFor(env), userId)
           },
         },
-      },
-    },
-
-    // Identity App — sign-in only. Requesting only `user:email`; the resulting
-    // token has no repo capability and is discarded after the identity check.
-    socialProviders: {
-      github: {
-        clientId: env.GITHUB_CLIENT_ID,
-        clientSecret: env.GITHUB_CLIENT_SECRET,
-        scope: ['user:email'],
       },
     },
 

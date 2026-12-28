@@ -32,3 +32,51 @@ export function makeTestClient(origin: string, send: (request: Request) => Respo
 
   return { cookies, call }
 }
+
+// Stands in for the email binding and keeps the newest enrolment link.
+export function makeMailbox() {
+  let link: URL | undefined
+  const send = async (message: { text: string }) => {
+    const match = message.text.match(/https:\/\/\S+/)
+    if (match) link = new URL(match[0])
+    return {}
+  }
+  return {
+    send,
+    lastLink(): URL {
+      if (!link) throw new Error('no enrolment link was sent')
+      return link
+    },
+  }
+}
+
+// Follows an emailed enrolment link. The client then holds a magic-link
+// session, which may only add a passkey.
+export async function enrolByEmail(client: TestClient, mailbox: ReturnType<typeof makeMailbox>, email: string): Promise<void> {
+  const asked = await client.call('/auth/sign-in/magic-link', { email })
+  if (asked.status !== 200) throw new Error(`link request failed: ${asked.status}`)
+  const token = mailbox.lastLink().searchParams.get('token') ?? ''
+  const confirmed = await client.call('/auth/enrol', { token }, true)
+  const location = confirmed.headers.get('location') ?? ''
+  if (!location.endsWith('/auth/passkeys')) throw new Error(`enrolment failed: ${confirmed.status} ${location}`)
+}
+
+// The full way in for a new user: enrol by email, add a passkey, then sign
+// in with it. `device` is a SoftAuthenticator.
+export async function signInWithNewPasskey(
+  client: TestClient,
+  mailbox: ReturnType<typeof makeMailbox>,
+  device: { register(o: object): unknown; assert(o: object): unknown },
+  email: string,
+  origin: string,
+): Promise<void> {
+  const ceremony = async (optionsPath: string, verifyPath: string, respond: (o: object) => unknown) => {
+    const { challenge } = (await (await client.call(optionsPath)).json()) as { challenge: string }
+    const res = await client.call(verifyPath, { response: respond({ challenge, origin, rpId: new URL(origin).hostname }) })
+    if (res.status !== 200) throw new Error(`${verifyPath} failed: ${res.status}`)
+  }
+  await enrolByEmail(client, mailbox, email)
+  await ceremony('/auth/passkey/generate-register-options', '/auth/passkey/verify-registration', (o) => device.register(o))
+  client.cookies.clear()
+  await ceremony('/auth/passkey/generate-authenticate-options', '/auth/passkey/verify-authentication', (o) => device.assert(o))
+}

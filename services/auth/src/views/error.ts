@@ -77,6 +77,6 @@ export function renderErrorPageFromCode(code: string | null | undefined): string
     heading: known?.heading ?? 'Something went wrong',
     message: known?.message ?? "We hit an unexpected error during authentication. Try again, or contact the admin if it keeps happening.",
     detail: code ? `error=${code}` : undefined,
-    retry: { label: 'Back to sign-in', href: '/auth/manage/sign-in' },
+    retry: { label: 'Back to sign-in', href: '/auth/sign-in' },
   })
 }

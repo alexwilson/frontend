@@ -76,7 +76,7 @@ refreshed silently.
 | `GET /auth/enrol` | worker view | Confirm page. Shows the email; changes nothing. |
 | `POST /auth/enrol` | worker | Signs in. Same-origin only. Single use. |
 | `/auth/magic-link/verify` | blocked | 404. It would sign in on a GET. |
-| `POST /auth/sign-in/social` | blocked | 404 for every provider once GitHub sign-in is removed. |
+| `/auth/sign-in/social` | blocked | 404 for every provider. A provider is linked, never signed in with. |
 
 ### Passkey settings
 
@@ -97,9 +97,9 @@ refreshed silently.
 - New table `passkey`, as declared by the plugin: `id`, `name`,
   `public_key`, `user_id`, `credential_id`, `counter`, `device_type`,
   `backed_up`, `transports`, `created_at`, `aaguid`.
-- New column `session.auth_method`: `'passkey' | 'magic-link' | 'github'`.
+- New column `session.auth_method`: `'passkey' | 'magic-link'`.
   Set in the session create hook from the endpoint that created the
-  session. Any other path leaves it null. `input: false`.
+  session. A session on any other path is refused. `input: false`.
 
 ### Session rules
 
@@ -107,9 +107,8 @@ refreshed silently.
 |---|---|---|---|
 | `passkey` | yes | yes | yes |
 | `magic-link` | no | no | yes |
-| `github` | yes until phase 3 | yes until phase 3 | yes |
 
-A `magic-link` session is refused by one middleware for every path
+Any session that is not `passkey` is refused by one middleware for every path
 outside `/auth/passkeys`, `/auth/passkey/*`, `/auth/sign-in`, the link
 request and confirm endpoints, sign-out, `get-session`, the error page and the
 JWKS. This also covers the admin API and account linking.
@@ -172,9 +171,11 @@ recovery revokes sessions before it deletes passkeys; the link opens a
 confirm page, so a mail scanner cannot use it up and one user cannot sign
 another person in with their own link.
 
-Left for phase 3:
+Done in phase 3:
 
-- The session rule refuses only `magic-link`. A null `authMethod` passes,
-  because sessions made before migration `0005` are null. Phase 3 should
-  allow `passkey` only, in the middleware and in the token broker's JWT #1
-  check. Admin impersonation makes null sessions and will need a decision.
+- The session rule allows `passkey` only, in the middleware and in the
+  token broker's JWT #1 check. The session hook refuses to create a
+  session on any path but the passkey and magic-link ones, and migration
+  `0006` deletes the sessions made before that.
+- Admin impersonation would create a session on another path, so it no
+  longer works. The admin UI never used it.

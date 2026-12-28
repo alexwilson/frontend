@@ -25,6 +25,7 @@ function seedSession(opts: {
   expiresAt: Date
   updatedAt?: Date
   token?: string
+  authMethod?: string | null
 }) {
   return t.db.insert(session).values({
     id: opts.id,
@@ -33,6 +34,7 @@ function seedSession(opts: {
     expiresAt: opts.expiresAt,
     createdAt: new Date(),
     updatedAt: opts.updatedAt ?? new Date(),
+    authMethod: opts.authMethod === undefined ? 'passkey' : opts.authMethod,
   }).run()
 }
 
@@ -92,6 +94,13 @@ describe('sessions.getActive', () => {
     expect(got?.userId).toBe('u1')
     expect(got?.expiresAt.getTime()).toBe(future.getTime())
     expect(got?.role).toBeNull()
+  })
+
+  it.each(['magic-link', null])('returns null for a session that did not start with a passkey (%s)', async (authMethod) => {
+    const future = new Date(Date.now() + 1000 * 60 * 60)
+    await seedSession({ id: 's-other', userId: 'u1', expiresAt: future, authMethod })
+
+    expect(await sessionsDomain.getActive(t.db, 's-other')).toBeNull()
   })
 
   it('returns the live role from the user row', async () => {
