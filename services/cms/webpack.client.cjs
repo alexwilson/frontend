@@ -33,6 +33,11 @@ module.exports = {
         path: path.resolve(__dirname, 'dist'),
         filename: 'client.[contenthash].js',
     },
+    optimization: {
+        // webpack 5.110 concatenates CommonJS by default and hands require()
+        // of a JSON module a namespace object, which breaks Decap's preview.
+        concatenateModules: { commonjs: false },
+    },
     module: {
         rules: [
             {
