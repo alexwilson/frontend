@@ -17,8 +17,9 @@ export function AppShell() {
 export function Loading() {
   return (
     <AppLayout>
-      <div className="reader-status">
-        <p>Loading…</p>
+      <div className="reader-status reader-loading">
+        <progress className="reader-spinner" aria-label="Loading" />
+        <span aria-hidden>Loading…</span>
       </div>
     </AppLayout>
   )
