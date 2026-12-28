@@ -296,6 +296,45 @@ html, body {
   padding: 2rem 1rem;
 }
 
+.reader-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  color: $grey-4;
+}
+
+.reader-spinner {
+  appearance: none;
+  box-sizing: border-box;
+  width: 1.25em;
+  height: 1.25em;
+  border: 2px solid $grey-2;
+  border-top-color: $grey-5;
+  border-radius: 50%;
+  background: none;
+  animation: reader-spin 0.8s linear infinite;
+
+  &::-webkit-progress-bar,
+  &::-webkit-progress-value {
+    display: none;
+  }
+  &::-moz-progress-bar {
+    background: none;
+  }
+
+  // Slow down instead of stopping, so it still reads as busy.
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 6s;
+  }
+}
+
+@keyframes reader-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
 .reader-signin {
   display: flex;
   justify-content: center;
