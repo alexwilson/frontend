@@ -11,8 +11,6 @@ const env = {
   BASE_URL: 'https://auth.test',
   TRUSTED_ORIGINS: 'https://app.test,https://other.test',
   BETTER_AUTH_SECRET: 'unused-in-routing-tests',
-  GITHUB_CLIENT_ID: 'x',
-  GITHUB_CLIENT_SECRET: 'x',
   GITHUB_CMS_CLIENT_ID: 'x',
   GITHUB_CMS_CLIENT_SECRET: 'x',
 }

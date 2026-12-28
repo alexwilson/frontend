@@ -11,13 +11,11 @@ export interface RenderSignInPageOpts {
 }
 
 export function renderSignInPage(opts: RenderSignInPageOpts): string {
-  const githubFallback = `/auth/manage/sign-in?callbackURL=${encodeURIComponent(opts.callbackURL)}`
   const body = `
     <section>
       <h2>Sign in</h2>
       <p id="passkey-error" role="alert" class="flash flash-err" hidden></p>
       <button type="button" id="passkey-sign-in" data-callback="${esc(opts.callbackURL)}">Sign in with a passkey</button>
-      <p><small><a href="${esc(githubFallback)}">Use GitHub instead</a></small></p>
     </section>
     <section>
       <details>

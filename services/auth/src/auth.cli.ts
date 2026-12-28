@@ -16,9 +16,6 @@ export const auth = betterAuth({
   database: drizzleAdapter({} as never, { provider: 'sqlite', schema }),
   secret: 'cli-stub-not-used',
   baseURL: 'http://localhost',
-  socialProviders: {
-    github: { clientId: 'stub', clientSecret: 'stub' },
-  },
   plugins: [
     admin({ defaultRole: 'user', adminRoles: ['admin'] }),
     jwt({ jwt: { issuer: 'http://localhost', audience: 'http://localhost', expirationTime: '15m' } }),

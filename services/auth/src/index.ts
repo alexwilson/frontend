@@ -3,7 +3,7 @@ import { cors } from 'hono/cors'
 import { createAuth } from './auth'
 import { appById, appByProviderId } from './apps/registry'
 import { handleAppToken, handleAppSignOut } from './app-token'
-import { handleManage, handleManageSignIn } from './manage'
+import { handleManage } from './manage'
 import { handlePasskeys } from './passkeys'
 import { handleSignIn, redirectToSignIn } from './sign-in'
 import { handleEnrol } from './enrolment'
@@ -56,7 +56,6 @@ app.use('/auth/*', async (c, next) => {
   const path = c.req.path
   if (
     path === '/auth/manage' ||
-    path === '/auth/manage/sign-in' ||
     path === '/auth/passkeys' ||
     path === '/auth/sign-in' ||
     path === '/auth/sign-in/magic-link' ||
@@ -69,8 +68,9 @@ app.use('/auth/*', async (c, next) => {
   return corsMiddleware(c, next)
 })
 
-// A magic-link session exists only to enrol a passkey. It may reach the
-// paths below and nothing else. See ADR 0014.
+// Only a passkey session has full access. A magic-link session exists to
+// enrol a passkey: it may reach the paths below and nothing else. Any other
+// session is treated the same way. See ADR 0014.
 function openToEnrolmentSession(path: string): boolean {
   return (
     path === '/auth/passkeys' ||
@@ -91,7 +91,7 @@ app.use('/auth/*', async (c, next) => {
     headers: c.req.raw.headers,
     query: { disableRefresh: true },
   })
-  if (current?.session.authMethod !== 'magic-link') return next()
+  if (!current || current.session.authMethod === 'passkey') return next()
   if (c.req.method === 'GET' && c.req.path === '/auth/manage') return redirectToSignIn(c, '/auth/manage')
   return c.json({ error: 'passkey_required' }, 401)
 })
@@ -124,11 +124,6 @@ app.post('/auth/manage', rateLimit, async (c) => {
   return handleManage(c, auth)
 })
 
-app.get('/auth/manage/sign-in', rateLimit, async (c) => {
-  const auth = createAuth(c.env)
-  return handleManageSignIn(c, auth)
-})
-
 // Server-rendered sign-in page. The passkey ceremony runs only here.
 app.get('/auth/sign-in', async (c) => {
   const auth = createAuth(c.env)
@@ -159,6 +154,11 @@ app.get('/auth/passkey/generate-authenticate-options', rateLimit, async (c) => {
   const auth = createAuth(c.env)
   return auth.handler(c.req.raw)
 })
+
+// A provider callback must never start a session: providers are linked to a
+// signed-in user, and this is the only route that starts an OAuth flow
+// without one. See ADR 0014.
+app.all('/auth/sign-in/social', (c) => c.notFound())
 
 // Error landing page — better-auth's onAPIError.errorURL redirects here
 // with ?error=<code>. Public; no auth gate (the user usually isn't signed

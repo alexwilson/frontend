@@ -17,7 +17,7 @@ import * as allowlist from './domain/allowlist'
 import * as passkeys from './domain/passkeys'
 import { renderManagePage } from './views/manage'
 import { applyHtmlSecurityHeaders } from './views/headers'
-import { redirectToSignIn, safeCallbackURL } from './sign-in'
+import { redirectToSignIn } from './sign-in'
 
 type Ctx = Context<{ Bindings: Env }>
 
@@ -44,42 +44,6 @@ async function requireAdmin(c: Ctx, auth: Auth): Promise<AdminGate | Response> {
   return {
     user: fullSession.user as AdminUser,
     sessionId: fullSession.session.id,
-  }
-}
-
-// GitHub sign-in, kept as a fallback until ADR 0014 phase 3 removes it.
-export async function handleManageSignIn(c: Ctx, auth: Auth): Promise<Response> {
-  const requested = c.req.query('callbackURL')
-  const callbackURL = requested ? safeCallbackURL(c.env, requested) : '/auth/manage'
-  try {
-    const apiResponse = (await auth.api.signInSocial({
-      body: { provider: 'github', callbackURL },
-      headers: c.req.raw.headers,
-      asResponse: true,
-    } as Parameters<typeof auth.api.signInSocial>[0])) as unknown as Response
-
-    if (
-      apiResponse.status >= 300 &&
-      apiResponse.status < 400 &&
-      apiResponse.headers.get('location')
-    ) {
-      return apiResponse
-    }
-
-    const data = (await apiResponse.json()) as { url?: string }
-    if (!data.url) throw new Error('no redirect url')
-
-    const headers = new Headers(apiResponse.headers)
-    headers.set('Location', data.url)
-    headers.delete('content-type')
-    headers.delete('content-length')
-    return new Response(null, { status: 302, headers })
-  } catch (e) {
-    // Never echo the raw error: it can carry DB internals (failed SQL +
-    // params) when the backing store is down. Log server-side, redirect to
-    // the sanitised error page. This surface is reachable pre-auth.
-    console.error('[manage] sign-in failed:', e)
-    return c.redirect('/auth/error?error=server_error', 302)
   }
 }
 

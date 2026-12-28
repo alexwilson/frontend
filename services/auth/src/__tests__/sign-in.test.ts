@@ -12,8 +12,6 @@ const env = {
   BASE_URL: 'https://auth.test',
   TRUSTED_ORIGINS: 'https://auth.test,https://app.test',
   BETTER_AUTH_SECRET: 'x'.repeat(40),
-  GITHUB_CLIENT_ID: 'id',
-  GITHUB_CLIENT_SECRET: 'secret',
   GITHUB_CMS_CLIENT_ID: 'cms-id',
   GITHUB_CMS_CLIENT_SECRET: 'cms-secret',
 }

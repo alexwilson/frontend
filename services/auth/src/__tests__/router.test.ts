@@ -10,8 +10,6 @@ const env = {
   BASE_URL: 'https://auth.test',
   TRUSTED_ORIGINS: 'https://app.test,https://other.test',
   BETTER_AUTH_SECRET: 'unused-in-routing-tests',
-  GITHUB_CLIENT_ID: 'x',
-  GITHUB_CLIENT_SECRET: 'x',
   GITHUB_CMS_CLIENT_ID: 'x',
   GITHUB_CMS_CLIENT_SECRET: 'x',
 }
@@ -92,7 +90,7 @@ describe('rate limiting', () => {
       RATE_LIMITER: { limit: async () => ({ success: false }) },
     }
     const res = await app.fetch(
-      new Request('https://auth.test/auth/manage/sign-in', {
+      new Request('https://auth.test/auth/enrol', {
         headers: { 'cf-connecting-ip': '203.0.113.1' },
       }),
       limiterEnv,
@@ -101,11 +99,9 @@ describe('rate limiting', () => {
   })
 
   it('passes through when the binding is absent', async () => {
-    // No RATE_LIMITER in env → skipped. Sign-in path will attempt auth and
-    // fail downstream because AUTH_DB is undefined, but we should at least
-    // not 429.
+    // No RATE_LIMITER in env → skipped.
     const res = await app.fetch(
-      new Request('https://auth.test/auth/manage/sign-in', {
+      new Request('https://auth.test/auth/enrol', {
         headers: { 'cf-connecting-ip': '203.0.113.1' },
       }),
       env,
@@ -114,18 +110,17 @@ describe('rate limiting', () => {
   })
 })
 
-describe('sign-in error sanitisation', () => {
-  // AUTH_DB is undefined here, so the sign-in flow throws downstream. The
-  // response must not echo the raw error (which can carry DB internals) —
-  // it should redirect to the sanitised /auth/error page instead.
-  it('failing sign-in redirects to /auth/error without leaking the error', async () => {
+describe('provider sign-in', () => {
+  // Sessions start with a passkey or an enrolment link only. See ADR 0014.
+  it('/auth/sign-in/social → 404', async () => {
     const res = await app.fetch(
-      new Request('https://auth.test/auth/manage/sign-in'),
+      new Request('https://auth.test/auth/sign-in/social', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: 'github-cms', callbackURL: '/' }),
+      }),
       env,
     )
-    expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe('/auth/error?error=server_error')
-    const body = await res.text()
-    expect(body).not.toMatch(/insert into|params:|Failed query/i)
+    expect(res.status).toBe(404)
   })
 })

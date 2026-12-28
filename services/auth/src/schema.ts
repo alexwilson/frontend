@@ -53,8 +53,8 @@ export const session = sqliteTable('session', {
   asn: integer('asn'),
   asOrganization: text('as_organization'),
   timezone: text('timezone'),
-  // How the session was created: 'passkey' | 'github'. Set by the session
-  // create hook in auth.ts. Null means an unknown path. See ADR 0014.
+  // How the session was created: 'passkey' | 'magic-link'. Set by the session
+  // create hook in auth.ts, which refuses any other path. See ADR 0014.
   authMethod: text('auth_method'),
 }, (t) => ({
   userIdIdx: index('session_user_id_idx').on(t.userId),

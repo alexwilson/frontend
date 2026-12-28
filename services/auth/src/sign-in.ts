@@ -32,8 +32,8 @@ export function redirectToSignIn(c: Ctx, returnPath: string): Response {
 export async function handleSignIn(c: Ctx, auth: Auth): Promise<Response> {
   const callbackURL = safeCallbackURL(c.env, c.req.query('callbackURL'))
   const session = await auth.api.getSession({ headers: c.req.raw.headers })
-  // A magic-link session must still sign in with a passkey.
-  if (session?.user && session.session.authMethod !== 'magic-link') return c.redirect(callbackURL, 302)
+  // Only a passkey session counts as signed in.
+  if (session?.user && session.session.authMethod === 'passkey') return c.redirect(callbackURL, 302)
 
   c.header('cache-control', 'private, no-store')
   applyHtmlSecurityHeaders(c)

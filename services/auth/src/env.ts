@@ -12,8 +12,6 @@ export interface Env {
   BETTER_AUTH_SECRET: string
 
   // Identity App — used for sign-in. No repo scope, just user:email.
-  GITHUB_CLIENT_ID: string
-  GITHUB_CLIENT_SECRET: string
 
   // CMS App — linked lazily, only when a caller invokes /auth/cms/token.
   // Installed on the content repo; this is what produces ghu_* tokens for Decap.
@@ -33,8 +31,6 @@ export function validateEnv(env: Env): void {
   if (validated.has(env)) return
 
   requireString('BETTER_AUTH_SECRET', env.BETTER_AUTH_SECRET)
-  requireString('GITHUB_CLIENT_ID', env.GITHUB_CLIENT_ID)
-  requireString('GITHUB_CLIENT_SECRET', env.GITHUB_CLIENT_SECRET)
   requireString('GITHUB_CMS_CLIENT_ID', env.GITHUB_CMS_CLIENT_ID)
   requireString('GITHUB_CMS_CLIENT_SECRET', env.GITHUB_CMS_CLIENT_SECRET)
   requireOrigin('BASE_URL', env.BASE_URL)
