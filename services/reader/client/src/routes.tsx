@@ -24,5 +24,6 @@ export const router = createBrowserRouter(
       ],
     },
   ],
-  { basename: "/reader" },
+  // Trailing slash, so a link to "/" resolves to /reader/ and not /reader.
+  { basename: "/reader/" },
 )
