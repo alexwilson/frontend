@@ -28,6 +28,12 @@ const SECURITY_HEADERS: Record<string, string> = {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
+    // The client router, the service worker and the manifest are all scoped to /reader/.
+    if (url.pathname === "/reader") {
+      url.pathname = "/reader/"
+      return Response.redirect(url.href, 301)
+    }
+
     if (url.pathname.startsWith("/reader/api/")) return handleApi(request, env, url)
 
     if (url.pathname === "/reader/sw.js") {

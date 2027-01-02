@@ -48,6 +48,12 @@ describe("worker.fetch", () => {
     expect(await res.text()).toBe("self.skipWaiting()")
   })
 
+  it("redirects the bare path to the trailing slash, keeping the query", async () => {
+    const res = await worker.fetch(get("/reader?view=slow"), env)
+    expect(res.status).toBe(301)
+    expect(res.headers.get("location")).toBe("https://alexwilson.tech/reader/?view=slow")
+  })
+
   it("serves the SPA shell (with CSP) for non-API paths", async () => {
     for (const path of ["/reader/", "/reader/feeds", "/reader/feed/abc"]) {
       const res = await worker.fetch(get(path), env)
